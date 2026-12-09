@@ -11,7 +11,10 @@ export const config = { api: { bodyParser: false } };
 
 export default route({
   async POST(req, res) {
-    const raw = typeof req.body === 'string' ? req.body : await readRaw(req);
+    // The signature covers the exact bytes Cashfree sent, so read the raw stream *before* touching
+    // req.body: on Vercel, reading req.body parses (and consumes) the stream.
+    let raw = await readRaw(req).catch(() => '');
+    if (!raw && req.body) raw = typeof req.body === 'string' ? req.body : JSON.stringify(req.body);
     const ts = req.headers['x-webhook-timestamp'];
     const sig = req.headers['x-webhook-signature'];
     const expected = createHmac('sha256', cashfreeKeys().secret).update(`${ts}${raw}`).digest('base64');
