@@ -10,8 +10,10 @@ export const PRODUCTS = {
 };
 export const MAX_QTY = 10;
 
-// Orders are only accepted with a pin inside this box (greater Bengaluru).
-export const SERVICE_AREA = { minLat: 12.75, maxLat: 13.25, minLng: 77.35, maxLng: 77.9 };
+// Orders are only accepted with a pin inside this box. null = deliver anywhere (testing).
+// Before launch, switch back to greater Bengaluru:
+//   export const SERVICE_AREA = { minLat: 12.75, maxLat: 13.25, minLng: 77.35, maxLng: 77.9 };
+export const SERVICE_AREA = null;
 
 /* ───────── errors & responses ───────── */
 // fail(400, 'message') → an error whose message is safe to show the customer.

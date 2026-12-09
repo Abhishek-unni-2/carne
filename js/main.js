@@ -363,7 +363,7 @@ function validate() {
   if (!pin) errs.pin = 'Set your delivery spot: tap “Use my location” or tap the map.';
   if (!f.house.value.trim()) errs.house = 'Enter your flat / house number.';
   if (f.street.value.trim().length < 3) errs.street = 'Enter your street and area.';
-  if (!/^5\d{5}$/.test(f.pincode.value.trim())) errs.pincode = 'Enter a valid 6-digit pincode.';
+  if (!/^[1-9]\d{5}$/.test(f.pincode.value.trim())) errs.pincode = 'Enter a valid 6-digit pincode.';
   ['name', 'phone', 'pin', 'house', 'street', 'pincode'].forEach((k) => showErr(k, errs[k] || ''));
   const first = Object.keys(errs)[0];
   if (first) (first === 'pin' ? $('#buyMap') : f[first]).scrollIntoView({ block: 'center', behavior: 'smooth' });

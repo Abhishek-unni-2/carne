@@ -29,14 +29,15 @@ export default route({
     if (street.length < 3) throw fail(400, 'Please enter your street or area.');
     const landmark = text(b.landmark, 120);
     const pincode = String(b.pincode ?? '').replace(/\s/g, '');
-    if (!/^5[0-9]{5}$/.test(pincode)) throw fail(400, 'Please enter a valid 6-digit pincode.');
+    if (!/^[1-9][0-9]{5}$/.test(pincode)) throw fail(400, 'Please enter a valid 6-digit pincode.');
     const note = text(b.note, 300);
 
     const lat = Number(b.lat);
     const lng = Number(b.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw fail(400, 'Please set your delivery location on the map.');
     const A = SERVICE_AREA;
-    if (lat < A.minLat || lat > A.maxLat || lng < A.minLng || lng > A.maxLng) {
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw fail(400, 'Please set your delivery location on the map.');
+    if (A && (lat < A.minLat || lat > A.maxLat || lng < A.minLng || lng > A.maxLng)) {
       throw fail(400, 'Sorry, we only deliver within Bengaluru right now.');
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
