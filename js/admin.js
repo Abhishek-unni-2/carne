@@ -1,4 +1,4 @@
-// Staff panel: owner (orders, stats, riders) and delivery riders (their own orders).
+// Staff panel: owner (orders, dispatch board, riders) and delivery riders (their trips).
 // Everything customer-entered is escaped before it touches innerHTML.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -12,30 +12,58 @@ const ago = (t) => {
   return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : when(t);
 };
 
+const SLOTS = { morning: '7 – 10 AM', midday: '12 – 4 PM', evening: '5 – 8 PM' };
+const SLOT_IDS = Object.keys(SLOTS);
+const todayIST = () => new Date().toLocaleDateString('en-CA', IST);
+const addDays = (date, n) => { const d = new Date(`${date}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+function dayLabel(date) {
+  const t = todayIST();
+  const name = date === t ? 'Today' : date === addDays(t, 1) ? 'Tomorrow' : date === addDays(t, -1) ? 'Yesterday'
+    : new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { ...IST, weekday: 'short' });
+  return `${name} ${new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { ...IST, day: 'numeric', month: 'short' })}`;
+}
+const slotText = (o) => (o.slot_date ? `${dayLabel(o.slot_date)} · ${SLOTS[o.slot] || o.slot}` : 'No slot');
+
 const STATUS = {
   pending: 'Unpaid',
-  paid: 'New · to dispatch',
-  out_for_delivery: 'Out for delivery',
+  paid: 'Confirmed',
+  out_for_delivery: 'On route',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };
 const badge = (s) => `<span class="badge badge--${s}">${STATUS[s] || esc(s)}</span>`;
+const TRIP_STATUS = { planned: 'Planned', on_route: 'On route', done: 'Done' };
+const TRIP_COLORS = ['#2563eb', '#db2777', '#059669', '#d97706', '#7c3aed', '#0891b2', '#dc2626', '#65a30d'];
+const tripName = (i) => `Trip ${String.fromCharCode(65 + (i % 26))}`;
 
 const mapsDir = (o) => `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}`;
 const mapsPin = (o) => `https://www.google.com/maps/search/?api=1&query=${o.lat},${o.lng}`;
+// One link for the whole trip: every stop as a waypoint, in stop order.
+function mapsRoute(stops) {
+  const pts = stops.map((o) => `${o.lat},${o.lng}`);
+  if (!pts.length) return '#';
+  const dest = pts.pop();
+  return `https://www.google.com/maps/dir/?api=1&destination=${dest}${pts.length ? `&waypoints=${encodeURIComponent(pts.join('|'))}` : ''}`;
+}
 const wa = (phone, msg = '') => `https://wa.me/91${phone}${msg ? `?text=${encodeURIComponent(msg)}` : ''}`;
 const itemsText = (o) => o.items.map((i) => `${i.name} ${i.pack} × ${i.qty}`).join(', ');
 const address = (o) => [o.house, o.street, o.landmark && `Near ${o.landmark}`, o.pincode].filter(Boolean).join(', ');
+const trackUrl = (o) => `${location.origin}/track?t=${o.track_token}`;
 
-// Message the owner sends a rider on WhatsApp: everything needed, plus the one-tap map link.
-const riderMessage = (o) => [
-  `Order ${o.id}`,
-  `${itemsText(o)} · ${rupees(o.amount)} (paid online)`,
-  `Customer: ${o.customer_name}, +91 ${o.phone}`,
-  `Address: ${address(o)}`,
-  o.delivery_note && `Note: ${o.delivery_note}`,
-  `Location: ${mapsDir(o)}`,
-].filter(Boolean).join('\n');
+function tripMessage(trip, stops) {
+  return [
+    `${trip.name} · ${dayLabel(trip.slot_date)} ${SLOTS[trip.slot]} · ${stops.length} stops`,
+    `Full route: ${mapsRoute(stops)}`,
+    ...stops.map((o, i) => [
+      '',
+      `${i + 1}. ${o.customer_name} · +91 ${o.phone}`,
+      `   ${address(o)}`,
+      o.delivery_note && `   Note: ${o.delivery_note}`,
+      `   ${itemsText(o)}`,
+      `   Map: ${mapsDir(o)}`,
+    ].filter(Boolean).join('\n')),
+  ].join('\n');
+}
 
 let toastTimer;
 function say(msg) {
@@ -52,6 +80,7 @@ async function api(path, { method = 'GET', body } = {}) {
     headers: body ? { 'Content-Type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
+    cache: 'no-store',
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && path !== '/api/auth') { showLogin(); throw new Error(data.error || 'Please log in.'); }
@@ -59,13 +88,16 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
+const L = () => window.L;
+const tiles = (map) => L().tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(map);
+const pinIcon = (html = '', cls = '') => L().divIcon({ className: `pin ${cls}`, html: `<span></span><em>${html}</em>`, iconSize: [30, 42], iconAnchor: [15, 42] });
+
 /* ───────── session ───────── */
 let me = null;
 let pollTimer;
+const SECTIONS = ['login', 'ownerOrders', 'ownerDispatch', 'ownerRiders', 'riderView'];
 
-function showOnly(id) {
-  ['login', 'ownerOrders', 'ownerRiders', 'riderView'].forEach((s) => { $(`#${s}`).hidden = s !== id; });
-}
+function showOnly(id) { SECTIONS.forEach((s) => { $(`#${s}`).hidden = s !== id; }); }
 
 function showLogin() {
   me = null;
@@ -84,12 +116,16 @@ function start(session) {
   if (me.role === 'owner') {
     $('#tabs').hidden = false;
     openTab('orders');
-    pollTimer = setInterval(() => { if (!document.hidden && !$('#ownerOrders').hidden) loadOrders(true); }, 20000);
+    pollTimer = setInterval(() => {
+      if (document.hidden) return;
+      if (!$('#ownerOrders').hidden) loadOrders(true);
+      if (!$('#ownerDispatch').hidden) loadBoard({ quiet: true });
+    }, 20000);
   } else {
     $('#tabs').hidden = true;
     showOnly('riderView');
-    loadRiderOrders();
-    pollTimer = setInterval(() => { if (!document.hidden) loadRiderOrders(); }, 30000);
+    loadRiderTrips();
+    pollTimer = setInterval(() => { if (!document.hidden) loadRiderTrips(); }, 30000);
   }
 }
 
@@ -116,22 +152,20 @@ $('#logout').addEventListener('click', async () => {
 /* ───────── owner: tabs ───────── */
 function openTab(tab) {
   $$('#tabs [data-tab]').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
-  if (tab === 'orders') { showOnly('ownerOrders'); loadOrders(); } else { showOnly('ownerRiders'); loadRiders(); }
+  if (tab === 'orders') { showOnly('ownerOrders'); loadOrders(); }
+  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); }
+  else { showOnly('ownerRiders'); loadRiders(); }
 }
 $$('#tabs [data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
 
 /* ───────── owner: orders ───────── */
 const filter = { view: 'active', from: '', to: '', q: '' };
 let orders = [];
-let riders = [];
 let seenPaid = null; // ids of paid orders already seen, to flag new ones
 
 const VIEW_HINT = {
-  active: 'Paid orders that still need delivering. New ones appear here automatically.',
-  delivered: '',
+  active: 'Paid orders not yet delivered. Plan them into trips in the Dispatch tab.',
   unpaid: 'Checkouts where payment wasn’t completed. Use “Recheck payment” if a customer says they paid.',
-  cancelled: '',
-  all: '',
 };
 
 $$('#views [data-view]').forEach((b) => b.addEventListener('click', () => {
@@ -152,7 +186,6 @@ async function loadOrders(quiet = false) {
   try {
     const data = await api(`/api/orders?${qs}`);
     orders = data.orders;
-    riders = data.riders;
     renderStats(data.stats, data.daily);
     renderOrders();
     flagNew(data.stats);
@@ -198,8 +231,8 @@ function renderStats(s, daily) {
   const tiles = [
     ['Orders today', s.orders_today],
     ['Revenue today', rupees(s.revenue_today)],
-    ['To dispatch', s.to_dispatch, s.to_dispatch ? 'hot' : ''],
-    ['Out for delivery', s.out_now],
+    ['Confirmed, not sent', s.to_dispatch, s.to_dispatch ? 'hot' : ''],
+    ['On route', s.out_now],
     ['Orders this month', s.orders_month],
     ['Revenue this month', rupees(s.revenue_month)],
     ['Customers this month', s.customers_month],
@@ -231,11 +264,13 @@ function renderOrders() {
   $('#orders').innerHTML = orders.map((o) => `
     <button type="button" class="order" data-order="${esc(o.id)}">
       <span class="order__top">${badge(o.status)} <span class="muted">${ago(o.paid_at || o.created_at)}</span></span>
+      <span class="order__slot">🕖 ${esc(slotText(o))}</span>
       <span class="order__who"><b>${esc(o.customer_name)}</b> · ${esc(o.phone)}</span>
       <span class="order__addr">${esc(o.street)} · ${esc(o.pincode)}</span>
       <span class="order__items">${esc(itemsText(o))}</span>
       <span class="order__foot"><b>${rupees(o.amount)}</b> <span class="muted">${esc(o.id)}</span>
-        <span class="order__rider ${o.rider_name ? '' : 'is-none'}">${o.rider_name ? `🛵 ${esc(o.rider_name)}` : 'No rider'}</span></span>
+        <span class="order__rider ${o.trip_id || ['delivered', 'cancelled', 'pending'].includes(o.status) ? '' : 'is-none'}">${
+          o.trip_id ? `🛵 ${esc(o.rider_name || 'Trip')} · stop ${o.stop_no}` : o.status === 'paid' ? 'Not in a trip' : ''}</span></span>
     </button>`).join('');
   $$('#orders [data-order]').forEach((el) => el.addEventListener('click', () => openOrder(el.dataset.order)));
 }
@@ -254,10 +289,11 @@ function openOrder(id) {
 drawer.addEventListener('click', (e) => { if (e.target === drawer) drawer.close(); });
 drawer.addEventListener('close', () => { detailMap?.remove(); detailMap = null; });
 
+// Manual status changes for exceptions; the normal path is Dispatch → trip.
 const NEXT = {
   pending: [['cancelled', 'Cancel order', 'ghost']],
-  paid: [['out_for_delivery', 'Mark out for delivery', 'primary'], ['cancelled', 'Cancel order', 'ghost']],
-  out_for_delivery: [['delivered', 'Mark delivered', 'primary'], ['paid', 'Back to “to dispatch”', 'ghost'], ['cancelled', 'Cancel order', 'ghost']],
+  paid: [['cancelled', 'Cancel order', 'ghost']],
+  out_for_delivery: [['delivered', 'Mark delivered', 'primary'], ['cancelled', 'Cancel order', 'ghost']],
   delivered: [['out_for_delivery', 'Undo delivered', 'ghost']],
   cancelled: [['paid', 'Reopen order', 'ghost']],
 };
@@ -265,17 +301,25 @@ const NEXT = {
 function renderDrawer(o) {
   const acc = o.loc_accuracy ? ` · GPS accurate to ~${Math.round(o.loc_accuracy)} m` : '';
   const timeline = [
-    ['Placed', o.created_at], ['Paid', o.paid_at], ['Out for delivery', o.out_at], ['Delivered', o.delivered_at], ['Cancelled', o.cancelled_at],
+    ['Placed', o.created_at], ['Paid', o.paid_at], ['On route', o.out_at], ['Delivered', o.delivered_at], ['Cancelled', o.cancelled_at],
   ].filter(([, t]) => t).map(([k, t]) => `<li><span>${k}</span> ${when(t)}</li>`).join('');
-  const riderOpts = [`<option value="">— Not assigned —</option>`]
-    .concat(riders.map((r) => `<option value="${r.id}" ${r.id === o.rider_id ? 'selected' : ''}>${esc(r.name)} (${esc(r.phone)})</option>`));
-  if (o.rider_id && !riders.some((r) => r.id === o.rider_id)) riderOpts.push(`<option value="${o.rider_id}" selected>${esc(o.rider_name)} (inactive)</option>`);
+  const trackMsg = `Hi ${o.customer_name}, thank you for ordering from Carne & Gusto! Track order ${o.id} here: ${trackUrl(o)}`;
 
   $('#drawerBody').innerHTML = `
     <header class="drawer__head">
       <div><h2 id="dTitle">${esc(o.id)}</h2>${badge(o.status)} <span class="muted">${when(o.created_at)}</span></div>
       <button type="button" class="x" data-close aria-label="Close">×</button>
     </header>
+
+    <section class="block block--slot">
+      <h3>Delivery slot</h3>
+      <p class="slotline">${esc(slotText(o))}</p>
+      ${o.trip_id
+        ? `<p>🛵 <b>${esc(o.rider_name || 'No rider')}</b> · stop ${o.stop_no}</p>`
+        : o.status === 'paid' && o.slot_date ? '<p class="muted">Not in a trip yet.</p>' : ''}
+      ${o.slot_date && ['paid', 'out_for_delivery', 'delivered'].includes(o.status)
+        ? `<div class="actions"><button type="button" class="btn btn--ghost" data-board>Open in Dispatch</button></div>` : ''}
+    </section>
 
     <div class="dmap" id="dmap"></div>
     <div class="actions">
@@ -285,11 +329,11 @@ function renderDrawer(o) {
 
     <section class="block">
       <h3>Customer</h3>
-      <p><b>${esc(o.customer_name)}</b></p>
-      <p><a href="tel:+91${esc(o.phone)}">+91 ${esc(o.phone)}</a></p>
+      <p><b>${esc(o.customer_name)}</b> · <a href="tel:+91${esc(o.phone)}">+91 ${esc(o.phone)}</a></p>
       <div class="actions">
         <a class="btn btn--ghost" href="tel:+91${esc(o.phone)}">Call</a>
         <a class="btn btn--ghost" href="${wa(o.phone)}" target="_blank" rel="noopener">WhatsApp</a>
+        ${o.track_token ? `<a class="btn btn--ghost" href="${wa(o.phone, trackMsg)}" target="_blank" rel="noopener">Send tracking link</a>` : ''}
       </div>
     </section>
 
@@ -307,12 +351,6 @@ function renderDrawer(o) {
     </section>
 
     <section class="block">
-      <h3>Delivery rider</h3>
-      ${riders.length || o.rider_id ? `<select id="dRider">${riderOpts.join('')}</select>` : '<p class="muted">No riders yet. Add them in the Riders tab.</p>'}
-      ${o.rider_phone ? `<div class="actions"><a class="btn btn--ghost" href="${wa(o.rider_phone, riderMessage(o))}" target="_blank" rel="noopener">Send to ${esc(o.rider_name)} on WhatsApp</a></div>` : ''}
-    </section>
-
-    <section class="block">
       <h3>Status</h3>
       <div class="actions">
         ${(NEXT[o.status] || []).map(([s, label, kind]) => `<button type="button" class="btn ${kind === 'ghost' ? 'btn--ghost' : ''}" data-status="${s}">${label}</button>`).join('')}
@@ -322,7 +360,12 @@ function renderDrawer(o) {
     </section>`;
 
   $('[data-close]', drawer).addEventListener('click', () => drawer.close());
-  $('#dRider')?.addEventListener('change', (e) => update(o.id, { rider_id: e.target.value || null }, 'Rider updated'));
+  $('[data-board]', drawer)?.addEventListener('click', () => {
+    drawer.close();
+    board.date = o.slot_date;
+    board.slot = o.slot;
+    openTab('dispatch');
+  });
   $$('[data-status]', drawer).forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.status === 'cancelled' && !confirm('Cancel this order? Refunds are done from the Cashfree dashboard.')) return;
     update(o.id, { status: b.dataset.status }, `Marked ${STATUS[b.dataset.status].toLowerCase()}`);
@@ -334,11 +377,10 @@ function renderDrawer(o) {
 
   requestAnimationFrame(() => {
     detailMap?.remove();
-    const L = window.L;
-    detailMap = L.map('dmap', { scrollWheelZoom: false }).setView([o.lat, o.lng], 17);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(detailMap);
-    L.marker([o.lat, o.lng], { icon: L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [30, 42], iconAnchor: [15, 42] }) }).addTo(detailMap);
-    if (o.loc_accuracy > 20) L.circle([o.lat, o.lng], { radius: o.loc_accuracy, color: '#c7a35f', weight: 1, fillOpacity: 0.1 }).addTo(detailMap);
+    detailMap = L().map('dmap', { scrollWheelZoom: false }).setView([o.lat, o.lng], 17);
+    tiles(detailMap);
+    L().marker([o.lat, o.lng], { icon: pinIcon() }).addTo(detailMap);
+    if (o.loc_accuracy > 20) L().circle([o.lat, o.lng], { radius: o.loc_accuracy, color: '#c7a35f', weight: 1, fillOpacity: 0.1 }).addTo(detailMap);
   });
 }
 
@@ -355,6 +397,238 @@ async function update(id, body, okMsg) {
     say(err.message);
     return null;
   }
+}
+
+/* ───────── owner: dispatch board ───────── */
+// One slot at a time: confirmed orders on a map, picked in route order into trips of ~5.
+const board = { date: null, slot: null, data: null, picked: [] };
+let boardMap;
+let boardLayer;
+
+$('#dDate').addEventListener('change', (e) => { if (e.target.value) { board.date = e.target.value; board.picked = []; loadBoard({ fit: true }); } });
+
+async function loadBoard({ fit = false, quiet = false } = {}) {
+  const qs = new URLSearchParams({ ...(board.date && { date: board.date }), ...(board.slot && { slot: board.slot }) });
+  try {
+    const d = await api(`/api/trips?${qs}`);
+    board.data = d;
+    board.date = d.date;
+    board.slot = d.slot;
+    const waiting = new Set(d.orders.filter((o) => o.status === 'paid' && !o.trip_id).map((o) => o.id));
+    board.picked = board.picked.filter((id) => waiting.has(id));
+    renderBoard(fit);
+  } catch (err) {
+    if (!quiet) say(err.message);
+  }
+}
+
+function renderBoard(fit) {
+  const d = board.data;
+  // days: yesterday → +2
+  const days = [-1, 0, 1, 2].map((n) => addDays(d.today, n));
+  $('#dDays').innerHTML = days.map((day) =>
+    `<button type="button" data-bday="${day}" aria-selected="${day === d.date}">${dayLabel(day)}</button>`).join('');
+  $$('[data-bday]').forEach((b) => b.addEventListener('click', () => { board.date = b.dataset.bday; board.picked = []; loadBoard({ fit: true }); }));
+  $('#dDate').value = d.date;
+
+  $('#dSlots').innerHTML = d.slots.map((s) => `
+    <button type="button" data-bslot="${s.id}" aria-selected="${s.id === d.slot}">
+      <b>${s.label}</b>
+      <small>${s.capacity <= 0 ? 'Closed' : `${s.booked} / ${s.capacity} booked${s.held ? ` · ${s.held} paying` : ''}`}</small>
+    </button>`).join('');
+  $$('[data-bslot]').forEach((b) => b.addEventListener('click', () => { board.slot = b.dataset.bslot; board.picked = []; loadBoard({ fit: true }); }));
+
+  renderSlotBar();
+  renderPool();
+  renderTrips();
+  renderBoardMap(fit);
+}
+
+function renderSlotBar() {
+  const d = board.data;
+  const s = d.slots.find((x) => x.id === d.slot);
+  const closes = new Date(s.closes_at);
+  const closed = Date.now() >= closes.getTime();
+  $('#dSlotBar').innerHTML = `
+    <div class="slotbar__info">
+      <b>${dayLabel(d.date)} · ${s.label}</b>
+      <span class="muted">${closed ? 'Booking closed' : `Booking closes ${when(closes)}`}${s.custom ? ' · custom limit for this day' : ''}</span>
+    </div>
+    <form class="slotbar__limit" id="capForm">
+      <label>Limit <input type="number" name="cap" min="0" max="500" value="${s.capacity}" inputmode="numeric"></label>
+      <button class="btn btn--ghost" type="submit">Save</button>
+      ${s.capacity > 0 ? '<button class="btn btn--ghost" type="button" data-cap="0">Close slot</button>' : '<button class="btn btn--ghost" type="button" data-cap="reset">Reopen</button>'}
+      ${s.custom && s.capacity > 0 ? '<button class="link" type="button" data-cap="reset">Use default</button>' : ''}
+    </form>
+    <details class="slotbar__defaults">
+      <summary>Default limits for every day</summary>
+      <form id="defForm">
+        ${SLOT_IDS.map((id) => `<label>${SLOTS[id]} <input type="number" name="${id}" min="0" max="500" required inputmode="numeric"></label>`).join('')}
+        <button class="btn" type="submit">Save defaults</button>
+      </form>
+    </details>`;
+  const setCap = async (capacity) => {
+    try {
+      await api('/api/slots', { method: 'PATCH', body: { date: d.date, slot: d.slot, capacity } });
+      say(capacity === 0 ? 'Slot closed for this day' : capacity === null ? 'Back to the default limit' : 'Limit saved');
+      loadBoard();
+    } catch (err) { say(err.message); }
+  };
+  $('#capForm').addEventListener('submit', (e) => { e.preventDefault(); setCap(Number(e.currentTarget.cap.value)); });
+  $$('[data-cap]', $('#dSlotBar')).forEach((b) => b.addEventListener('click', () => setCap(b.dataset.cap === 'reset' ? null : 0)));
+  // defaults: prefill from the slots of a day without overrides is unreliable, so ask the owner to type them
+  $('#defForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    try {
+      await api('/api/slots', { method: 'PATCH', body: { defaults: Object.fromEntries(SLOT_IDS.map((id) => [id, Number(f[id].value)])) } });
+      say('Default limits saved');
+      loadBoard();
+    } catch (err) { say(err.message); }
+  });
+  const defs = $('#defForm');
+  d.slots.forEach((x) => { if (!x.custom) defs[x.id].value = x.capacity; });
+}
+
+const pool = () => board.data.orders.filter((o) => o.status === 'paid' && !o.trip_id);
+const riderOptions = (selected) => board.data.riders.map((r) =>
+  `<option value="${r.id}" ${r.id === selected ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
+
+function togglePick(id) {
+  const i = board.picked.indexOf(id);
+  if (i >= 0) board.picked.splice(i, 1); else board.picked.push(id);
+  renderPool();
+  renderTrips();
+  renderBoardMap(false);
+}
+
+function renderPool() {
+  const list = pool();
+  const n = board.picked.length;
+  const riders = board.data.riders;
+  $('#dPool').innerHTML = `
+    <div class="pool__head"><h2>Waiting for a trip <span class="muted">(${list.length})</span></h2>
+      ${n ? '<button type="button" class="link" data-clear>Clear selection</button>' : ''}</div>
+    ${list.length ? `<ul class="pool">${list.map((o) => {
+      const k = board.picked.indexOf(o.id);
+      return `<li><label class="pool__row ${k >= 0 ? 'is-picked' : ''}">
+        <input type="checkbox" data-pick="${esc(o.id)}" ${k >= 0 ? 'checked' : ''}>
+        <span class="pool__n">${k >= 0 ? k + 1 : ''}</span>
+        <span><b>${esc(o.customer_name)}</b> · ${esc(o.pincode)}<br><span class="muted">${esc(o.street)}</span></span>
+      </label></li>`;
+    }).join('')}</ul>` : '<p class="empty">Every confirmed order in this slot is in a trip.</p>'}
+    ${n ? `<div class="pool__make">
+      ${riders.length ? `<select id="newRider" aria-label="Rider">${riderOptions(null)}</select>
+        <button type="button" class="btn" data-make>Create trip with ${n} ${n === 1 ? 'order' : 'orders'}</button>`
+        : '<p class="muted">Add a delivery rider in the Riders tab first.</p>'}
+    </div>` : ''}`;
+  $$('[data-pick]').forEach((c) => c.addEventListener('change', () => togglePick(c.dataset.pick)));
+  $('[data-clear]', $('#dPool'))?.addEventListener('click', () => { board.picked = []; renderPool(); renderTrips(); renderBoardMap(false); });
+  $('[data-make]', $('#dPool'))?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      await api('/api/trips', { method: 'POST', body: { date: board.date, slot: board.slot, rider_id: Number($('#newRider').value), order_ids: board.picked } });
+      board.picked = [];
+      say('Trip created');
+      loadBoard();
+    } catch (err) { say(err.message); e.currentTarget.disabled = false; }
+  });
+}
+
+function renderTrips() {
+  const d = board.data;
+  const byTrip = (t) => d.orders.filter((o) => o.trip_id === t.id).sort((a, b) => a.stop_no - b.stop_no);
+  $('#dTrips').innerHTML = d.trips.map((t, i) => {
+    const stops = byTrip(t);
+    const planned = t.status === 'planned';
+    const left = stops.filter((o) => o.status !== 'delivered').length;
+    const name = tripName(i);
+    return `<article class="card trip" style="--trip:${TRIP_COLORS[i % TRIP_COLORS.length]}" data-trip="${t.id}">
+      <header class="trip__head">
+        <h2><span class="trip__dot"></span>${name}</h2>
+        <span class="badge badge--trip-${t.status}">${TRIP_STATUS[t.status]}</span>
+        <span class="muted">${t.status === 'on_route' ? `${left} of ${stops.length} left · left ${clock(t.dispatched_at)}` : t.status === 'done' ? `done ${clock(t.done_at)}` : `${stops.length} stops`}</span>
+      </header>
+      <label class="trip__rider">Rider ${t.status === 'done' ? `<b>${esc(t.rider_name || '—')}</b>`
+        : `<select data-rider>${riderOptions(t.rider_id)}${t.rider_id && !d.riders.some((r) => r.id === t.rider_id) ? `<option selected>${esc(t.rider_name)} (inactive)</option>` : ''}</select>`}</label>
+      <ol class="stops">${stops.map((o) => `
+        <li class="stop ${o.status === 'delivered' ? 'is-done' : ''}">
+          <span class="stop__n">${o.status === 'delivered' ? '✓' : o.stop_no}</span>
+          <span class="stop__body"><b>${esc(o.customer_name)}</b> · ${esc(o.pincode)}<br><span class="muted">${esc(o.street)}</span></span>
+          ${planned ? `<span class="stop__ctl">
+            <button type="button" class="ic" data-move="${esc(o.id)}" data-dir="-1" aria-label="Move up" ${o.stop_no === 1 ? 'disabled' : ''}>↑</button>
+            <button type="button" class="ic" data-move="${esc(o.id)}" data-dir="1" aria-label="Move down" ${o.stop_no === stops.length ? 'disabled' : ''}>↓</button>
+            <button type="button" class="ic" data-remove="${esc(o.id)}" aria-label="Remove from trip">✕</button></span>`
+            : o.status === 'delivered' ? `<span class="muted">${clock(o.delivered_at)}</span>` : ''}
+        </li>`).join('')}</ol>
+      <div class="actions">
+        ${planned ? `<button type="button" class="btn" data-dispatch>Dispatch · ${stops.length} boxes handed over</button>` : ''}
+        ${planned && board.picked.length ? `<button type="button" class="btn btn--ghost" data-add>Add ${board.picked.length} selected</button>` : ''}
+        ${t.rider_phone && stops.length ? `<a class="btn btn--ghost" href="${wa(t.rider_phone, tripMessage({ ...t, name }, stops))}" target="_blank" rel="noopener">Send route on WhatsApp</a>` : ''}
+        ${stops.length ? `<a class="btn btn--ghost" href="${mapsRoute(stops)}" target="_blank" rel="noopener">Full route in Maps</a>` : ''}
+        ${planned ? '<button type="button" class="link danger" data-delete>Delete trip</button>' : ''}
+      </div>
+    </article>`;
+  }).join('') || '<p class="empty">No trips yet for this slot. Tick orders on the left (or tap pins on the map) in delivery order, choose a rider, and create a trip.</p>';
+
+  const act = async (tripId, body, msg) => {
+    try { await api('/api/trips', { method: 'PATCH', body: { id: tripId, ...body } }); if (msg) say(msg); loadBoard(); }
+    catch (err) { say(err.message); }
+  };
+  $$('#dTrips [data-trip]').forEach((card) => {
+    const id = Number(card.dataset.trip);
+    $('[data-rider]', card)?.addEventListener('change', (e) => act(id, { action: 'set_rider', rider_id: Number(e.target.value) }, 'Rider changed'));
+    $$('[data-move]', card).forEach((b) => b.addEventListener('click', () => act(id, { action: 'move', order_id: b.dataset.move, dir: Number(b.dataset.dir) })));
+    $$('[data-remove]', card).forEach((b) => b.addEventListener('click', () => act(id, { action: 'remove', order_id: b.dataset.remove }, 'Removed from trip')));
+    $('[data-dispatch]', card)?.addEventListener('click', () => {
+      if (confirm('Mark this trip dispatched? All its orders change to “On route” and customers’ tracking pages update.')) act(id, { action: 'dispatch' }, 'Trip dispatched: orders are on route');
+    });
+    $('[data-add]', card)?.addEventListener('click', async () => {
+      await act(id, { action: 'add', order_ids: board.picked }, 'Added to trip');
+      board.picked = [];
+    });
+    $('[data-delete]', card)?.addEventListener('click', () => { if (confirm('Delete this trip? Its orders go back to “Waiting for a trip”.')) act(id, { action: 'delete' }, 'Trip deleted'); });
+  });
+}
+
+function renderBoardMap(fit) {
+  const d = board.data;
+  if (!boardMap) {
+    boardMap = L().map('dMap', { scrollWheelZoom: true }).setView([12.955, 77.63], 12);
+    tiles(boardMap);
+    boardLayer = L().layerGroup().addTo(boardMap);
+  }
+  requestAnimationFrame(() => boardMap.invalidateSize());
+  boardLayer.clearLayers();
+  const tripIndex = Object.fromEntries(d.trips.map((t, i) => [t.id, i]));
+  const pts = [];
+  for (const o of d.orders) {
+    pts.push([o.lat, o.lng]);
+    const k = board.picked.indexOf(o.id);
+    let icon;
+    if (o.trip_id) {
+      const i = tripIndex[o.trip_id];
+      icon = pinIcon(o.status === 'delivered' ? '✓' : o.stop_no, `pin--trip ${o.status === 'delivered' ? 'pin--done' : ''}`);
+      const m = L().marker([o.lat, o.lng], { icon }).addTo(boardLayer);
+      m.getElement()?.style.setProperty('--trip', TRIP_COLORS[i % TRIP_COLORS.length]);
+      m.bindTooltip(`${tripName(i)} · stop ${o.stop_no}: ${esc(o.customer_name)}, ${esc(o.street)}`);
+      continue;
+    }
+    icon = pinIcon(k >= 0 ? k + 1 : '', k >= 0 ? 'pin--picked' : 'pin--pool');
+    L().marker([o.lat, o.lng], { icon }).addTo(boardLayer)
+      .bindTooltip(`${esc(o.customer_name)} · ${esc(o.street)}, ${esc(o.pincode)}`)
+      .on('click', () => togglePick(o.id));
+  }
+  // route lines for trips, in stop order
+  d.trips.forEach((t, i) => {
+    const line = d.orders.filter((o) => o.trip_id === t.id).sort((a, b) => a.stop_no - b.stop_no).map((o) => [o.lat, o.lng]);
+    if (line.length > 1) L().polyline(line, { color: TRIP_COLORS[i % TRIP_COLORS.length], weight: 3, opacity: 0.7, dashArray: '6 6' }).addTo(boardLayer);
+  });
+  if (board.picked.length > 1) {
+    const line = board.picked.map((id) => d.orders.find((o) => o.id === id)).filter(Boolean).map((o) => [o.lat, o.lng]);
+    L().polyline(line, { color: '#16351f', weight: 3, opacity: 0.8 }).addTo(boardLayer);
+  }
+  if (fit && pts.length) boardMap.fitBounds(pts, { padding: [40, 40], maxZoom: 15 });
 }
 
 /* ───────── owner: riders ───────── */
@@ -401,48 +675,81 @@ $('#riderForm').addEventListener('submit', async (e) => {
   } catch (err) { $('#riderErr').textContent = err.message; }
 });
 
-/* ───────── rider view ───────── */
-async function loadRiderOrders() {
+/* ───────── rider: my trips ───────── */
+async function loadRiderTrips() {
   try {
-    const { orders: list } = await api('/api/orders');
-    const open = list.filter((o) => o.status !== 'delivered');
-    const done = list.filter((o) => o.status === 'delivered');
-    $('#riderOrders').innerHTML = (open.length ? open.map(riderCard).join('') : '<p class="empty">No deliveries assigned right now.</p>')
-      + (done.length ? `<h2 class="rider__done">Delivered today (${done.length})</h2>${done.map(riderCard).join('')}` : '');
-    $$('#riderOrders [data-go]').forEach((b) => b.addEventListener('click', async () => {
-      if (b.dataset.go === 'delivered' && b.dataset.armed !== '1') {
+    const { trips } = await api('/api/trips');
+    const box = $('#riderTrips');
+    if (!trips.length) { box.innerHTML = '<p class="empty">No trips assigned right now. The owner will add you to a trip before each slot.</p>'; return; }
+    box.innerHTML = trips.map(riderTrip).join('');
+    $$('[data-start]', box).forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.armed !== '1') {
         b.dataset.armed = '1';
-        b.textContent = 'Tap again to confirm delivered';
-        setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Mark delivered'; } }, 4000);
+        b.textContent = `Tap again: I have all ${b.dataset.n} boxes`;
+        setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = `Picked up all ${b.dataset.n} boxes · start trip`; } }, 4000);
         return;
       }
       b.disabled = true;
-      try {
-        await api('/api/orders', { method: 'PATCH', body: { id: b.dataset.id, status: b.dataset.go } });
-        say(b.dataset.go === 'delivered' ? 'Delivered. Nice work!' : 'On the way');
-        loadRiderOrders();
-      } catch (err) { b.disabled = false; say(err.message); }
+      try { await api('/api/trips', { method: 'PATCH', body: { id: Number(b.dataset.start), action: 'dispatch' } }); say('Trip started. Drive safe!'); loadRiderTrips(); }
+      catch (err) { b.disabled = false; say(err.message); }
+    }));
+    $$('[data-done]', box).forEach((b) => b.addEventListener('click', async () => {
+      if (b.dataset.armed !== '1') {
+        b.dataset.armed = '1';
+        b.textContent = 'Tap again to confirm delivered';
+        setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Delivered'; } }, 4000);
+        return;
+      }
+      b.disabled = true;
+      try { await api('/api/orders', { method: 'PATCH', body: { id: b.dataset.done, status: 'delivered' } }); say('Delivered ✓'); loadRiderTrips(); }
+      catch (err) { b.disabled = false; say(err.message); }
     }));
   } catch (err) { say(err.message); }
 }
 
-function riderCard(o) {
-  const done = o.status === 'delivered';
-  return `<article class="card rcard ${done ? 'is-done' : ''}">
-    <div class="order__top">${badge(o.status)} <span class="muted">${esc(o.id)} · paid ${clock(o.paid_at)}</span></div>
-    <p class="rcard__who"><b>${esc(o.customer_name)}</b></p>
-    <p>${esc(o.house)}, ${esc(o.street)}${o.landmark ? `<br>Near ${esc(o.landmark)}` : ''} · ${esc(o.pincode)}</p>
-    ${o.delivery_note ? `<p class="note">“${esc(o.delivery_note)}”</p>` : ''}
-    <p class="muted">${esc(itemsText(o))} · ${rupees(o.amount)} paid online</p>
-    ${done ? `<p class="muted">Delivered at ${clock(o.delivered_at)}</p>` : `
-    <div class="actions actions--big">
-      <a class="btn" href="${mapsDir(o)}" target="_blank" rel="noopener">Navigate</a>
-      <a class="btn btn--ghost" href="tel:+91${esc(o.phone)}">Call</a>
-      <a class="btn btn--ghost" href="${wa(o.phone)}" target="_blank" rel="noopener">WhatsApp</a>
-    </div>
-    ${o.status === 'paid'
-      ? `<button type="button" class="btn btn--wide" data-go="out_for_delivery" data-id="${esc(o.id)}">Picked up · start delivery</button>`
-      : `<button type="button" class="btn btn--wide btn--done" data-go="delivered" data-id="${esc(o.id)}">Mark delivered</button>`}`}
+function riderTrip(t) {
+  const stops = t.orders;
+  const left = stops.filter((o) => o.status === 'out_for_delivery');
+  const next = left[0];
+  const head = `<header class="rtrip__head">
+      <div><b>${dayLabel(t.slot_date)} · ${SLOTS[t.slot]}</b><br><span class="muted">${stops.length} stops</span></div>
+      <span class="badge badge--trip-${t.status}">${TRIP_STATUS[t.status]}</span>
+    </header>`;
+
+  if (t.status === 'planned') {
+    return `<article class="card rtrip">${head}
+      <p>Collect these ${stops.length} boxes at the unit:</p>
+      <ol class="stops">${stops.map((o) => `<li class="stop"><span class="stop__n">${o.stop_no}</span><span class="stop__body"><b>${esc(o.customer_name)}</b> · ${esc(o.pincode)}<br><span class="muted">${esc(itemsText(o))}</span></span></li>`).join('')}</ol>
+      <button type="button" class="btn btn--wide" data-start="${t.id}" data-n="${stops.length}">Picked up all ${stops.length} boxes · start trip</button>
+    </article>`;
+  }
+  if (t.status === 'done') {
+    return `<article class="card rtrip is-done">${head}<p>All ${stops.length} delivered${t.done_at ? ` · finished ${clock(t.done_at)}` : ''}. Head back to the unit.</p></article>`;
+  }
+  return `<article class="card rtrip">${head}
+    <p class="rtrip__progress"><b>${stops.length - left.length} of ${stops.length}</b> delivered</p>
+    ${left.length > 1 ? `<a class="btn btn--ghost btn--wide" href="${mapsRoute(left)}" target="_blank" rel="noopener">Open remaining route in Maps</a>` : ''}
+    <ol class="rstops">${stops.map((o) => {
+      if (o.status === 'delivered') return `<li class="rstop is-done"><span class="stop__n">✓</span><span><b>${esc(o.customer_name)}</b> · delivered ${clock(o.delivered_at)}</span></li>`;
+      if (o.status !== 'out_for_delivery') return `<li class="rstop is-done"><span class="stop__n">–</span><span><b>${esc(o.customer_name)}</b> · ${STATUS[o.status]}</span></li>`;
+      const isNext = o === next;
+      return `<li class="rstop ${isNext ? 'is-next' : ''}">
+        <span class="stop__n">${o.stop_no}</span>
+        <div class="rstop__body">
+          ${isNext ? '<span class="rstop__tag">Next stop</span>' : ''}
+          <p class="rcard__who"><b>${esc(o.customer_name)}</b></p>
+          <p>${esc(o.house)}, ${esc(o.street)}${o.landmark ? `<br>Near ${esc(o.landmark)}` : ''} · ${esc(o.pincode)}</p>
+          ${o.delivery_note ? `<p class="note">“${esc(o.delivery_note)}”</p>` : ''}
+          <p class="muted">${esc(itemsText(o))} · paid online</p>
+          <div class="actions actions--big">
+            <a class="btn" href="${mapsDir(o)}" target="_blank" rel="noopener">Navigate</a>
+            <a class="btn btn--ghost" href="tel:+91${esc(o.phone)}">Call</a>
+            <a class="btn btn--ghost" href="${wa(o.phone)}" target="_blank" rel="noopener">WhatsApp</a>
+          </div>
+          <button type="button" class="btn btn--wide btn--done" data-done="${esc(o.id)}">Delivered</button>
+        </div>
+      </li>`;
+    }).join('')}</ol>
   </article>`;
 }
 

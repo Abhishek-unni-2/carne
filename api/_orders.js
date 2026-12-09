@@ -33,3 +33,15 @@ export async function syncPayment(sql, orderId) {
   console.log('[order] paid', orderId, row.amount);
   return 'paid';
 }
+
+// Keep a trip's status in step with its orders: on_route → done when no stop is left, and back
+// to on_route if the owner un-delivers a stop.
+export async function refreshTrip(sql, tripId) {
+  if (!tripId) return;
+  await sql`update trips t set status = 'done', done_at = now()
+            where t.id = ${tripId} and t.status = 'on_route'
+              and not exists (select 1 from orders o where o.trip_id = t.id and o.status in ('paid','out_for_delivery'))`;
+  await sql`update trips t set status = 'on_route', done_at = null
+            where t.id = ${tripId} and t.status = 'done'
+              and exists (select 1 from orders o where o.trip_id = t.id and o.status in ('paid','out_for_delivery'))`;
+}

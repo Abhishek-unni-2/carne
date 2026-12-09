@@ -16,6 +16,7 @@
     <a class="top__brand" href="/">Carne <i>&amp;</i> Gusto</a>
     <nav class="top__tabs" id="tabs" hidden>
       <button type="button" data-tab="orders" aria-current="page">Orders</button>
+      <button type="button" data-tab="dispatch">Dispatch</button>
       <button type="button" data-tab="riders">Riders</button>
     </nav>
     <div class="top__me" id="me" hidden>
@@ -61,6 +62,23 @@
       <div class="orders" id="orders"></div>
     </section>
 
+    <!-- owner: dispatch board (slots → trips) -->
+    <section id="ownerDispatch" hidden>
+      <div class="dhead">
+        <div class="seg" id="dDays" role="tablist" aria-label="Delivery day"></div>
+        <label class="filters__date">Other day <input type="date" id="dDate"></label>
+      </div>
+      <div class="slottabs" id="dSlots" role="tablist" aria-label="Slot"></div>
+      <div class="slotbar card" id="dSlotBar"></div>
+      <div class="board">
+        <div class="board__map"><div id="dMap"></div><p class="muted board__legend">Tap gold pins to pick orders for a trip, in the order the rider should go.</p></div>
+        <div class="board__side">
+          <div class="card" id="dPool"><p class="empty">Loading…</p></div>
+          <div id="dTrips"></div>
+        </div>
+      </div>
+    </section>
+
     <!-- owner: riders -->
     <section id="ownerRiders" hidden>
       <div class="split">
@@ -82,8 +100,8 @@
 
     <!-- rider -->
     <section id="riderView" hidden>
-      <h1 class="rider__title">My deliveries</h1>
-      <div class="orders orders--rider" id="riderOrders"></div>
+      <h1 class="rider__title">My trips</h1>
+      <div class="orders orders--rider" id="riderTrips"><p class="empty">Loading your trips…</p></div>
     </section>
   </main>
 

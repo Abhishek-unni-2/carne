@@ -588,6 +588,20 @@ html.menu-open .nav::before{background:transparent;backdrop-filter:none;-webkit-
 .buy__step{margin:.6rem 0 -.3rem;font:600 .72rem/1 var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--ivory);opacity:.6}
 .buy__row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media (max-width:30rem){.buy__row{grid-template-columns:1fr}}
+.days,.slots{display:grid;gap:.5rem}
+.days{grid-template-columns:repeat(3,1fr)}
+.slots{grid-template-columns:repeat(3,1fr);margin-top:-.4rem}
+@media (max-width:26rem){.slots{grid-template-columns:1fr}}
+.chip-day,.chip-slot{display:grid;gap:.15rem;text-align:center;padding:.7rem .4rem;border-radius:.8rem;border:1px solid rgba(199,163,95,.35);background:transparent;color:var(--ivory);font:inherit;cursor:pointer;transition:background .2s,border-color .2s}
+.chip-day b,.chip-slot b{font-weight:600;font-size:.95rem}
+.chip-day small,.chip-slot small{font-size:.75rem;opacity:.75}
+.chip-day:hover:not(:disabled),.chip-slot:hover:not(:disabled){border-color:var(--gold)}
+.chip-day[aria-checked=true],.chip-slot[aria-checked=true]{background:var(--gold);border-color:var(--gold);color:var(--green)}
+.chip-day[aria-checked=true] small,.chip-slot[aria-checked=true] small{opacity:.85}
+.chip-day:disabled,.chip-slot:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+.chip-slot:disabled b{text-decoration:line-through}
+.chip-slot:disabled small{text-decoration:none}
+.buy__done .btn{justify-self:start}
 .buy__hint{margin:0;font-size:.88rem;opacity:.85}
 .buy__mapwrap{position:relative;border-radius:.9rem;overflow:hidden;border:1px solid rgba(199,163,95,.3)}
 .buy__map{height:clamp(14rem,38vh,18rem);background:var(--green-2)}

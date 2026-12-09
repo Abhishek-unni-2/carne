@@ -6,7 +6,7 @@
 import { route, fail, send, readJson, query, text } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
-import { syncPayment } from './_orders.js';
+import { syncPayment, refreshTrip } from './_orders.js';
 
 const IST = `'Asia/Kolkata'`;
 const TODAY = `(date_trunc('day', now() at time zone ${IST}) at time zone ${IST})`;
@@ -14,7 +14,8 @@ const MONTH = `(date_trunc('month', now() at time zone ${IST}) at time zone ${IS
 
 const COLUMNS = `o.id, o.created_at, o.updated_at, o.status, o.customer_name, o.phone, o.house, o.street, o.landmark,
   o.pincode, o.lat, o.lng, o.loc_accuracy, o.delivery_note, o.items, o.amount, o.payment_method, o.paid_at,
-  o.out_at, o.delivered_at, o.cancelled_at, o.rider_id, r.name as rider_name, r.phone as rider_phone`;
+  o.out_at, o.delivered_at, o.cancelled_at, o.rider_id, r.name as rider_name, r.phone as rider_phone,
+  to_char(o.slot_date, 'YYYY-MM-DD') as slot_date, o.slot, o.trip_id, o.stop_no, o.track_token`;
 
 const VIEWS = {
   active: `o.status in ('paid','out_for_delivery')`,
@@ -33,8 +34,8 @@ const MOVES = {
     delivered: ['out_for_delivery'],
     cancelled: ['paid'],
   },
+  // Riders start a whole trip at once (api/trips.js "dispatch"), then deliver stop by stop.
   rider: {
-    paid: ['out_for_delivery'],
     out_for_delivery: ['delivered'],
   },
 };
@@ -94,7 +95,7 @@ export default route({
     const b = await readJson(req);
     if (typeof b.id !== 'string' || !b.id) throw fail(400, 'Missing order id.');
 
-    const [o] = await sql`select id, status, rider_id, paid_at from orders where id = ${b.id}`;
+    const [o] = await sql`select id, status, rider_id, paid_at, trip_id from orders where id = ${b.id}`;
     if (!o || (s.role === 'rider' && o.rider_id !== s.id)) throw fail(404, 'Order not found.');
 
     if (b.action === 'recheck') {
@@ -121,6 +122,7 @@ export default route({
                   delivered_at = case when ${b.status}::text = 'delivered' then now() else null end,
                   cancelled_at = case when ${b.status}::text = 'cancelled' then now() else null end
                 where id = ${o.id} and status = ${o.status}`;
+      await refreshTrip(sql, o.trip_id);
     }
 
     const [order] = await sql.query(`select ${COLUMNS} from orders o left join riders r on r.id = o.rider_id where o.id = $1`, [o.id]);

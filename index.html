@@ -355,6 +355,11 @@
         </div>
       </div>
 
+      <h3 class="buy__step">Delivery slot</h3>
+      <div class="days" id="buyDays" role="radiogroup" aria-label="Delivery day"></div>
+      <div class="slots" id="buySlots" role="radiogroup" aria-label="Delivery time"></div>
+      <span class="err" data-berr="slot"></span>
+
       <h3 class="buy__step">Contact</h3>
       <div class="buy__row">
         <div class="field">
@@ -414,7 +419,8 @@
     <div class="buy__done" id="buyDone" hidden>
       <p class="buy__item" id="buyDoneTitle">Order confirmed</p>
       <p id="buyDoneText"></p>
-      <button class="btn btn--gold" type="button" data-buy-close>Done</button>
+      <a class="btn btn--gold" id="buyTrack" href="#" hidden>Track your order <span aria-hidden="true">→</span></a>
+      <button class="buy__cancel" type="button" data-buy-close>Close</button>
     </div>
   </dialog>
 

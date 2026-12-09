@@ -1,10 +1,12 @@
 // POST /api/create-order → { order_id, payment_session_id, mode }
-// Body: { product, quantity, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
+// Body: { product, quantity, slot_date, slot, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
+// → { order_id, payment_session_id, mode, track_token }
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
 import { PRODUCTS, MAX_QTY, SERVICE_AREA, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
+import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: easy to read out on a phone call
 const newOrderId = () => `CG-${[...randomBytes(7)].map((b) => ALPHABET[b % ALPHABET.length]).join('')}`;
@@ -42,13 +44,32 @@ export default route({
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
 
+    const slotDate = String(b.slot_date || '');
+    const slot = String(b.slot || '');
+    if (!bookableDates().includes(slotDate) || !SLOT_IDS.includes(slot)) throw fail(400, 'Please choose a delivery slot.');
+    if (Date.now() >= closesAt(slotDate, slot).getTime()) throw fail(409, 'That slot has just closed. Please pick another.');
+
     const items = [{ product: b.product, name: item.name, pack: item.pack, price: item.price, qty }];
     const amount = item.price * qty;
     const id = newOrderId();
 
+    const track = randomBytes(18).toString('base64url');
+
     const sql = await db();
-    await sql`insert into orders (id, customer_name, phone, house, street, landmark, pincode, lat, lng, loc_accuracy, delivery_note, items, amount)
-              values (${id}, ${name}, ${phone}, ${house}, ${street}, ${landmark}, ${pincode}, ${lat}, ${lng}, ${accuracy}, ${note}, ${JSON.stringify(items)}, ${amount})`;
+    const cap = (await capacities(sql, [slotDate])).caps[`${slotDate}|${slot}`];
+    if (!(cap > 0)) throw fail(409, 'That slot is closed. Please pick another.');
+    // Count and insert in one statement, so two customers can't both take the last place.
+    const inserted = await sql`
+      insert into orders (id, customer_name, phone, house, street, landmark, pincode, lat, lng, loc_accuracy,
+                          delivery_note, items, amount, slot_date, slot, track_token)
+      select ${id}, ${name}, ${phone}, ${house}, ${street}, ${landmark}, ${pincode}, ${lat}::float8, ${lng}::float8,
+             ${accuracy}::real, ${note}, ${JSON.stringify(items)}::jsonb, ${amount}::int, ${slotDate}::date, ${slot}, ${track}
+      where (select count(*) from orders
+             where slot_date = ${slotDate}::date and slot = ${slot}
+               and (status in ('paid','out_for_delivery','delivered')
+                    or (status = 'pending' and created_at > now() - make_interval(mins => ${HOLD_MINUTES})))) < ${cap}::int
+      returning id`;
+    if (!inserted.length) throw fail(409, 'Sorry, that slot just filled up. Please pick another.');
 
     let cf;
     try {
@@ -64,13 +85,15 @@ export default route({
             return_url: `${origin(req)}/?cf_order={order_id}#range`,
             notify_url: `${origin(req)}/api/cashfree-webhook`,
           },
-          order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''}`,
+          order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''} · ${slotDate} ${slotLabel(slot)}`,
+          // The slot place is held only this long, so the payment link expires with it.
+          order_expiry_time: new Date(Date.now() + HOLD_MINUTES * 60e3).toISOString(),
         },
       });
     } catch (err) {
       await sql`delete from orders where id = ${id} and status = 'pending'`.catch(() => {});
       throw err;
     }
-    send(res, 200, { order_id: id, payment_session_id: cf.payment_session_id, mode });
+    send(res, 200, { order_id: id, payment_session_id: cf.payment_session_id, mode, track_token: track });
   },
 });

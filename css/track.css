@@ -1,0 +1,29 @@
+:root{--green:#16351f;--green-2:#1f4a2e;--green-3:#3d7a52;--gold:#c7a35f;--ivory:#f8f2e4;--ink:#0b2412;--line:rgba(199,163,95,.3);
+  --f-display:'Cormorant Garamond',Georgia,serif;--f-body:'DM Sans',system-ui,sans-serif;--f-logo:'Bebas Neue','Arial Narrow',Impact,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:var(--green);color:var(--ivory);font:400 16px/1.55 var(--f-body)}
+a{color:var(--gold)}
+.t{max-width:32rem;margin:0 auto;padding:1.5rem 1.25rem 3rem;display:grid;gap:1.2rem}
+.t__brand{font:400 1.9rem/1 var(--f-logo);letter-spacing:.04em;color:var(--gold);text-decoration:none}
+.t__brand i{font-style:normal;color:var(--ivory)}
+.t__card{border:1px solid var(--line);border-radius:1.2rem;padding:1.4rem;background:rgba(255,255,255,.03);display:grid;gap:1.1rem}
+.t__muted{opacity:.75;margin:0}
+.t__id{margin:0;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;opacity:.7}
+.t__head{margin:0;font:500 2.3rem/1.05 var(--f-display);color:var(--gold)}
+.t__msg{margin:0;font-size:1.05rem}
+.steps{list-style:none;margin:.3rem 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;counter-reset:s}
+.steps li{position:relative;padding-top:1.9rem;font-size:.82rem;text-align:center;opacity:.5}
+.steps li::before{content:'';position:absolute;top:.35rem;left:50%;width:1.1rem;height:1.1rem;margin-left:-.55rem;border-radius:50%;border:2px solid var(--gold);background:var(--green)}
+.steps li::after{content:'';position:absolute;top:.85rem;left:calc(50% + .7rem);right:calc(-50% + .7rem);height:2px;background:var(--line)}
+.steps li:last-child::after{display:none}
+.steps li.is-done,.steps li.is-now{opacity:1}
+.steps li.is-done::before{background:var(--gold)}
+.steps li.is-done::after{background:var(--gold)}
+.steps li.is-now::before{background:var(--gold);box-shadow:0 0 0 5px rgba(199,163,95,.25)}
+.steps small{display:block;opacity:.75}
+.t__rows{margin:0;display:grid;gap:.7rem}
+.t__rows div{display:grid;gap:.1rem}
+.t__rows dt{font-size:.72rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.t__rows dd{margin:0}
+.t__cancel{color:#ffb199}
+.t__help{font-size:.9rem;opacity:.85;margin:0}

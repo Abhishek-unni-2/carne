@@ -14,7 +14,8 @@ export function db() {
   return ready.then(() => sql);
 }
 
-// Order lifecycle: pending (awaiting payment) → paid → out_for_delivery → delivered, or cancelled.
+// Order lifecycle: pending (awaiting payment) → paid ("confirmed") → out_for_delivery ("on route") → delivered,
+// or cancelled. Trips: planned → on_route (dispatched) → done (every stop delivered).
 export const STATUSES = ['pending', 'paid', 'out_for_delivery', 'delivered', 'cancelled'];
 
 async function migrate(sql) {
@@ -55,6 +56,31 @@ async function migrate(sql) {
     sql`create index if not exists orders_created_idx on orders (created_at desc)`,
     sql`create index if not exists orders_status_idx on orders (status)`,
     sql`create index if not exists orders_rider_idx on orders (rider_id) where rider_id is not null`,
+    sql`create table if not exists trips (
+      id            serial primary key,
+      slot_date     date not null,
+      slot          text not null,
+      rider_id      integer references riders(id) on delete set null,
+      status        text not null default 'planned',
+      created_at    timestamptz not null default now(),
+      dispatched_at timestamptz,
+      done_at       timestamptz
+    )`,
+    sql`create index if not exists trips_slot_idx on trips (slot_date, slot)`,
+    sql`alter table orders add column if not exists slot_date date`,
+    sql`alter table orders add column if not exists slot text`,
+    sql`alter table orders add column if not exists trip_id integer references trips(id) on delete set null`,
+    sql`alter table orders add column if not exists stop_no integer`,
+    sql`alter table orders add column if not exists track_token text`,
+    sql`create index if not exists orders_slot_idx on orders (slot_date, slot)`,
+    sql`create unique index if not exists orders_track_idx on orders (track_token)`,
+    sql`create table if not exists settings (key text primary key, value jsonb not null)`,
+    sql`create table if not exists slot_caps (
+      slot_date date not null,
+      slot      text not null,
+      capacity  integer not null,
+      primary key (slot_date, slot)
+    )`,
     sql`create table if not exists login_attempts (
       key       text primary key,
       fails     integer not null default 0,

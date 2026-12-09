@@ -209,6 +209,9 @@ const SAVED = 'cg_customer';         // remembered on this device so repeat orde
 const BLR = [12.955, 77.63];         // map starts over the delivery neighbourhoods
 let cart = null;                     // { product, title, pack, price, qty }
 let pin = null;                      // { lat, lng, accuracy }
+let slotDays = [];                   // from /api/slots
+let pick = { date: null, slot: null };
+const ORDERS = 'cg_orders';          // this device's recent orders: { id, token, date, slot, label }
 
 // Leaflet loads only when someone opens checkout, so the landing page stays light.
 let leafletReady;
@@ -325,6 +328,69 @@ $$('[data-qty]', buyForm).forEach((b) => b.addEventListener('click', () => {
   renderCart();
 }));
 
+/* delivery slot picker */
+const dayName = (date, i) => {
+  if (i === 0) return 'Today';
+  if (i === 1) return 'Tomorrow';
+  return new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+};
+const dayShort = (date) => new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+const SLOT_NOTE = { full: 'Full', closed: 'Closed', past: 'Booking closed' };
+
+function slotText(date, slotId) {
+  const i = slotDays.findIndex((d) => d.date === date);
+  const s = slotDays[i]?.slots.find((x) => x.id === slotId);
+  return s ? `${dayName(date, i)}${i < 2 ? `, ${dayShort(date)}` : ''} · ${s.label}` : '';
+}
+
+function renderSlots() {
+  const days = $('#buyDays');
+  const slots = $('#buySlots');
+  if (!slotDays.length) { days.innerHTML = '<p class="buy__hint">Loading slots…</p>'; slots.innerHTML = ''; return; }
+  const day = slotDays.find((d) => d.date === pick.date) || slotDays[0];
+  days.innerHTML = slotDays.map((d, i) => {
+    const open = d.slots.some((x) => x.state === 'open');
+    return `<button type="button" role="radio" class="chip-day" data-day="${d.date}" aria-checked="${d.date === day.date}" ${open ? '' : 'disabled'}>
+      <b>${dayName(d.date, i)}</b><small>${open ? dayShort(d.date) : 'No slots'}</small></button>`;
+  }).join('');
+  slots.innerHTML = day.slots.map((x) => {
+    const sel = pick.date === day.date && pick.slot === x.id;
+    const note = x.state === 'open' ? (x.left <= 5 ? `Only ${x.left} left` : 'Available') : SLOT_NOTE[x.state];
+    return `<button type="button" role="radio" class="chip-slot" data-slot="${x.id}" aria-checked="${sel}" ${x.state === 'open' ? '' : 'disabled'}>
+      <b>${x.label}</b><small>${note}</small></button>`;
+  }).join('');
+  $$('[data-day]', days).forEach((b) => b.addEventListener('click', () => {
+    pick = { date: b.dataset.day, slot: null };
+    const first = slotDays.find((d) => d.date === pick.date).slots.find((x) => x.state === 'open');
+    if (first) pick.slot = first.id;
+    renderSlots();
+  }));
+  $$('[data-slot]', slots).forEach((b) => b.addEventListener('click', () => {
+    pick = { date: day.date, slot: b.dataset.slot };
+    showErr('slot', '');
+    renderSlots();
+  }));
+}
+
+async function loadSlots() {
+  try {
+    const r = await fetch('/api/slots', { cache: 'no-store' });
+    slotDays = (await r.json()).days || [];
+  } catch { slotDays = []; }
+  // keep the customer's choice if it's still open, else take the first open slot
+  const still = slotDays.find((d) => d.date === pick.date)?.slots.find((x) => x.id === pick.slot && x.state === 'open');
+  if (!still) {
+    pick = { date: null, slot: null };
+    for (const d of slotDays) {
+      const open = d.slots.find((x) => x.state === 'open');
+      if (open) { pick = { date: d.date, slot: open.id }; break; }
+    }
+  }
+  if (!slotDays.length) showErr('slot', 'Couldn’t load delivery slots. Check your connection and reopen checkout.');
+  else if (!pick.slot) showErr('slot', 'All slots for the next 3 days are booked. Please check back soon.');
+  renderSlots();
+}
+
 function openCheckout(next) {
   cart = next;
   $('#buyTitle').textContent = cart.title;
@@ -341,12 +407,18 @@ function openCheckout(next) {
     }
   } catch { /* ignore */ }
   buyDialog.showModal();
+  slotDays = [];
+  renderSlots();
+  loadSlots();
   initMap().catch(() => showErr('pin', 'The map couldn’t load. Check your connection and try again.'));
 }
 
-function showDone(title, msg) {
+function showDone(title, msg, trackToken) {
   $('#buyDoneTitle').textContent = title;
   $('#buyDoneText').textContent = msg;
+  const track = $('#buyTrack');
+  track.hidden = !trackToken;
+  if (trackToken) track.href = `/track?t=${encodeURIComponent(trackToken)}`;
   buyForm.hidden = true;
   buyDone.hidden = false;
   if (!buyDialog.open) buyDialog.showModal();
@@ -360,21 +432,26 @@ function validate() {
   if (f.name.value.trim().length < 2) errs.name = 'Please enter your name.';
   const phone = f.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
   if (!/^[6-9]\d{9}$/.test(phone)) errs.phone = 'Enter a valid 10-digit mobile number.';
+  if (!pick.slot) errs.slot = 'Choose a delivery slot.';
   if (!pin) errs.pin = 'Set your delivery spot: tap “Use my location” or tap the map.';
   if (!f.house.value.trim()) errs.house = 'Enter your flat / house number.';
   if (f.street.value.trim().length < 3) errs.street = 'Enter your street and area.';
   if (!/^[1-9]\d{5}$/.test(f.pincode.value.trim())) errs.pincode = 'Enter a valid 6-digit pincode.';
-  ['name', 'phone', 'pin', 'house', 'street', 'pincode'].forEach((k) => showErr(k, errs[k] || ''));
+  ['slot', 'name', 'phone', 'pin', 'house', 'street', 'pincode'].forEach((k) => showErr(k, errs[k] || ''));
   const first = Object.keys(errs)[0];
-  if (first) (first === 'pin' ? $('#buyMap') : f[first]).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  if (first) ({ pin: $('#buyMap'), slot: $('#buySlots') }[first] || f[first]).scrollIntoView({ block: 'center', behavior: 'smooth' });
   return !first;
 }
 
 async function confirmPayment(orderId) {
   showDone('Confirming payment…', 'This takes a few seconds.');
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(ORDERS) || '[]').find((o) => o.id === orderId) || null; } catch { /* ignore */ }
   try {
     const r = await postJson('/api/verify-payment', { order_id: orderId });
-    if (r.paid) showDone('Order confirmed', `Thank you! Your order ${orderId} is paid. We’ll call you before the rider arrives.`);
+    if (r.paid) {
+      showDone('Order confirmed', `Thank you! Order ${orderId} is paid${saved?.label ? ` and will arrive ${saved.label}` : ''}. Keep the tracking link to see when it’s on the way.`, saved?.token);
+    }
     else showDone('Payment not completed', `No money was taken for order ${orderId}. You can try again from the product list.`);
   } catch {
     showDone('We couldn’t confirm this payment', `If money was deducted, contact us with order ${orderId} and we’ll sort it out.`);
@@ -394,8 +471,19 @@ buyForm.addEventListener('submit', async (e) => {
   pay.disabled = true;
   buyStatus.textContent = '';
   try {
-    const order = await postJson('/api/create-order', { product: cart.product, quantity: cart.qty, ...details, ...pin });
-    try { localStorage.setItem(SAVED, JSON.stringify({ ...details, note: undefined, lat: pin.lat, lng: pin.lng })); } catch { /* private mode */ }
+    let order;
+    try {
+      order = await postJson('/api/create-order', { product: cart.product, quantity: cart.qty, slot_date: pick.date, slot: pick.slot, ...details, ...pin });
+    } catch (err) {
+      if (/slot/i.test(err.message)) { showErr('slot', err.message); loadSlots(); $('#buySlots').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      throw err;
+    }
+    try {
+      localStorage.setItem(SAVED, JSON.stringify({ ...details, note: undefined, lat: pin.lat, lng: pin.lng }));
+      const recent = JSON.parse(localStorage.getItem(ORDERS) || '[]').filter((o) => o.id !== order.order_id);
+      recent.unshift({ id: order.order_id, token: order.track_token, date: pick.date, slot: pick.slot, label: slotText(pick.date, pick.slot) });
+      localStorage.setItem(ORDERS, JSON.stringify(recent.slice(0, 10)));
+    } catch { /* private mode */ }
     buyDialog.close(); // Cashfree's modal can't sit above a modal <dialog>
     const cashfree = window.Cashfree({ mode: order.mode });
     const result = await cashfree.checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_modal' });

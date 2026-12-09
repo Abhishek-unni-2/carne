@@ -31,6 +31,12 @@ SESSION_SECRET=...         # 32+ random characters; changing it logs everyone ou
 
 **Flow:** Buy now → checkout dialog (name, mobile, map pin, address) → `api/create-order.js` saves the order as `pending` and creates the Cashfree order → Cashfree modal → `api/verify-payment.js` asks Cashfree and marks it `paid`. `api/cashfree-webhook.js` does the same if the customer closes the tab; set its URL (`https://<domain>/api/cashfree-webhook`) in Cashfree → Developers → Webhooks.
 
+**Delivery slots (pre-order):** 7–10 AM, 12–4 PM, 5–8 PM, bookable for today + 2 days; a slot closes 2 hours before it starts (`api/_slots.js`). Each slot has a limit (default 30), set in `/admin` → Dispatch, per day or as defaults; 0 closes a slot. An unpaid checkout holds its place for 20 minutes, which is also the Cashfree payment expiry.
+
+**Trips:** in `/admin` → Dispatch the owner picks a day and slot, ticks ~5 orders on one route (list or map pins, in delivery order), chooses a rider and creates a trip. When the boxes leave the unit, **Dispatch** (owner, or the rider's "Picked up all boxes") moves every order in the trip to *On route*. The rider marks each stop *Delivered*; the trip finishes when the last stop is delivered.
+
+**Customer tracking:** `/track?t=<token>` shows Confirmed → On the way (with stops before theirs) → Delivered. The link is shown after payment and can be sent from the order drawer on WhatsApp.
+
 **Staff panel (`/admin`):** the owner sees stats, all orders, the delivery pin with a Google Maps directions link, assigns riders and changes status. Riders log in with their mobile number and see only their orders: Navigate, Call, Picked up, Delivered. Add riders in the Riders tab.
 
 - Prices: `PRODUCTS` in `api/_lib.js` (keep in sync with `index.html`). Delivery area: `SERVICE_AREA` in the same file.
