@@ -566,3 +566,35 @@ html.menu-open .nav::before{background:transparent;backdrop-filter:none;-webkit-
 /* loader tagline */
 .loader__tag{position:absolute;left:0;right:0;top:calc(50% + 1.6em);text-align:center;margin:0;font:400 clamp(1.4rem,3.6vw,2.8rem)/1 var(--f-script);color:#d98a52;opacity:0;animation:tagIn 1s .9s var(--ease) forwards;font-size:clamp(1.4rem,3.6vw,2.8rem)}
 @keyframes tagIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* checkout dialog */
+.buy{border:0;padding:0;background:var(--green);color:var(--ivory);width:min(34rem,100%);max-height:100dvh;border-radius:1.25rem;overflow:auto;overscroll-behavior:contain}
+.buy::backdrop{background:rgba(10,24,14,.72);backdrop-filter:blur(4px)}
+.buy__form,.buy__done{display:grid;gap:1.1rem;padding:clamp(1.25rem,4vw,2rem)}
+.buy__head{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.buy__item{font:500 2rem/1.05 var(--f-display);color:var(--gold);margin:0}
+.buy__pack{margin:.3rem 0 0;font-size:.9rem;opacity:.8}
+.buy__x{background:none;border:1px solid rgba(199,163,95,.4);color:var(--ivory);width:2.4rem;height:2.4rem;border-radius:50%;font-size:1.4rem;line-height:1;cursor:pointer;flex:none}
+.buy__x:hover{border-color:var(--gold);color:var(--gold)}
+.buy__qty{display:flex;justify-content:space-between;align-items:center;padding:.75rem 1rem;border:1px solid rgba(199,163,95,.25);border-radius:.9rem}
+.qty{display:flex;align-items:center;gap:.25rem}
+.qty button{width:2.2rem;height:2.2rem;border-radius:50%;border:1px solid rgba(199,163,95,.5);background:none;color:var(--gold);font-size:1.2rem;cursor:pointer}
+.qty button:disabled{opacity:.35;cursor:default}
+.qty output{min-width:2rem;text-align:center;font-weight:600}
+.buy__step{margin:.6rem 0 -.3rem;font:600 .72rem/1 var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--ivory);opacity:.6}
+.buy__row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+@media (max-width:30rem){.buy__row{grid-template-columns:1fr}}
+.buy__hint{margin:0;font-size:.88rem;opacity:.85}
+.buy__mapwrap{position:relative;border-radius:.9rem;overflow:hidden;border:1px solid rgba(199,163,95,.3)}
+.buy__map{height:clamp(14rem,38vh,18rem);background:var(--green-2)}
+.buy__locate{position:absolute;z-index:500;right:.6rem;bottom:.6rem;background:var(--gold);color:var(--green);border:0;border-radius:999px;padding:.6rem 1rem;font:600 .85rem var(--f-body);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+.buy__locate:disabled{opacity:.7;cursor:progress}
+.buy__mapwrap + .err{margin-top:-.6rem}
+.pin span{display:block;width:30px;height:30px;border-radius:50% 50% 50% 0;background:var(--gold);border:3px solid var(--green);transform:rotate(-45deg);box-shadow:0 3px 8px rgba(0,0,0,.4)}
+.buy__foot{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding-top:1rem;border-top:1px solid rgba(199,163,95,.25);position:sticky;bottom:calc(-1 * clamp(1.25rem,4vw,2rem));background:var(--green);padding-bottom:1rem}
+.buy__total{margin:0}
+.buy__total b{display:block;font:500 1.8rem/1 var(--f-display);color:var(--gold)}
+.buy__status{margin:0;color:#ffb199;min-height:1em}
+.buy__done{text-align:left}
+.buy__done p{margin:0}
+@media (max-width:40rem){.buy{width:100%;max-width:100%;max-height:100dvh;height:100dvh;border-radius:0;margin:0}}

@@ -1,2 +1,4 @@
 _previous-draft
 dev-server.js
+.env
+.env.*

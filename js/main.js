@@ -191,6 +191,241 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
+/* ───────── checkout (Cashfree) ───────── */
+// The server sets the price, saves the order and creates the Cashfree order; the browser collects
+// the delivery details, opens Cashfree's modal, then asks the server whether the order is paid.
+async function postJson(url, data) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
+  return body;
+}
+
+const buyDialog = $('#buy');
+const buyForm = $('#buyForm');
+const buyDone = $('#buyDone');
+const buyStatus = $('#buyStatus');
+const SAVED = 'cg_customer';         // remembered on this device so repeat orders are one tap
+const BLR = [12.955, 77.63];         // map starts over the delivery neighbourhoods
+let cart = null;                     // { product, title, pack, price, qty }
+let pin = null;                      // { lat, lng, accuracy }
+
+// Leaflet loads only when someone opens checkout, so the landing page stays light.
+let leafletReady;
+function loadLeaflet() {
+  leafletReady ??= new Promise((resolve, reject) => {
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'assets/vendor/leaflet/leaflet.css';
+    document.head.append(css);
+    const js = document.createElement('script');
+    js.src = 'assets/vendor/leaflet/leaflet.js';
+    js.onload = () => resolve(window.L);
+    js.onerror = () => { leafletReady = null; reject(new Error('Map failed to load.')); };
+    document.head.append(js);
+  });
+  return leafletReady;
+}
+
+let map, marker;
+async function initMap() {
+  const L = await loadLeaflet();
+  if (!map) {
+    map = L.map('buyMap', { scrollWheelZoom: false }).setView(BLR, 12);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
+    }).addTo(map);
+    map.on('click', (e) => setPin(e.latlng.lat, e.latlng.lng, null));
+  }
+  requestAnimationFrame(() => map.invalidateSize());
+  if (pin) placeMarker(), map.setView([pin.lat, pin.lng], 17);
+}
+
+function placeMarker() {
+  const L = window.L;
+  if (!marker) {
+    marker = L.marker([pin.lat, pin.lng], {
+      draggable: true,
+      autoPan: true,
+      icon: L.divIcon({ className: 'pin', html: '<span></span>', iconSize: [30, 42], iconAnchor: [15, 42] }),
+    }).addTo(map);
+    marker.on('dragend', () => { const p = marker.getLatLng(); setPin(p.lat, p.lng, null, false); });
+  } else marker.setLatLng([pin.lat, pin.lng]);
+}
+
+function setPin(lat, lng, accuracy, move = true) {
+  pin = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), accuracy };
+  placeMarker();
+  if (move) map.setView([lat, lng], Math.max(map.getZoom(), 17));
+  showErr('pin', '');
+  $('#buyLocHint').textContent = accuracy > 60
+    ? `Location found, accurate to about ${Math.round(accuracy)} m. Drag the pin to your exact gate.`
+    : 'Pin set. Drag it if it isn’t exactly at your gate.';
+  suggestAddress(pin.lat, pin.lng);
+}
+
+// Fill street/pincode from the pin, but never overwrite what the customer typed.
+let geoTimer;
+function suggestAddress(lat, lng) {
+  clearTimeout(geoTimer);
+  geoTimer = setTimeout(async () => {
+    try {
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`, { headers: { 'Accept-Language': 'en' } });
+      const a = (await r.json()).address || {};
+      const street = [a.road, a.neighbourhood || a.suburb, a.city_district || a.city].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(', ');
+      fillIfAuto(buyForm.street, street);
+      fillIfAuto(buyForm.pincode, (a.postcode || '').replace(/\s/g, ''));
+    } catch { /* suggestions are optional */ }
+  }, 600);
+}
+function fillIfAuto(input, value) {
+  if (!value || (input.value && input.dataset.auto !== '1')) return;
+  input.value = value;
+  input.dataset.auto = '1';
+  showErr(input.name, '');
+}
+['street', 'pincode'].forEach((n) => buyForm[n].addEventListener('input', () => { delete buyForm[n].dataset.auto; }));
+
+$('#buyLocate').addEventListener('click', async () => {
+  const btn = $('#buyLocate');
+  if (!navigator.geolocation) { showErr('pin', 'Your browser can’t share location. Tap the map at your address instead.'); return; }
+  btn.disabled = true;
+  btn.textContent = 'Finding you…';
+  await initMap();
+  navigator.geolocation.getCurrentPosition(
+    (p) => { btn.disabled = false; btn.textContent = '◎ Use my location'; setPin(p.coords.latitude, p.coords.longitude, p.coords.accuracy); },
+    (err) => {
+      btn.disabled = false;
+      btn.textContent = '◎ Use my location';
+      showErr('pin', err.code === 1
+        ? 'Location permission was blocked. Allow it in your browser, or tap the map at your address.'
+        : 'Couldn’t get your location. Tap the map at your address instead.');
+    },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+  );
+});
+
+function showErr(name, msg) {
+  const el = $(`[data-berr="${name}"]`, buyForm);
+  if (el) el.textContent = msg;
+  const input = buyForm.elements[name];
+  if (input?.setAttribute) msg ? input.setAttribute('aria-invalid', 'true') : input.removeAttribute('aria-invalid');
+}
+
+const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
+function renderCart() {
+  $('#buyQty').textContent = cart.qty;
+  $('#buyTotal').textContent = rupees(cart.price * cart.qty);
+  $('[data-qty="-1"]', buyForm).disabled = cart.qty <= 1;
+  $('[data-qty="1"]', buyForm).disabled = cart.qty >= 10;
+}
+$$('[data-qty]', buyForm).forEach((b) => b.addEventListener('click', () => {
+  cart.qty = Math.min(10, Math.max(1, cart.qty + Number(b.dataset.qty)));
+  renderCart();
+}));
+
+function openCheckout(next) {
+  cart = next;
+  $('#buyTitle').textContent = cart.title;
+  $('#buyPack').textContent = `${cart.pack} · ${rupees(cart.price)} each`;
+  renderCart();
+  buyStatus.textContent = '';
+  buyForm.hidden = false;
+  buyDone.hidden = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SAVED) || 'null');
+    if (saved) {
+      ['name', 'phone', 'house', 'street', 'landmark', 'pincode'].forEach((k) => { if (!buyForm[k].value && saved[k]) buyForm[k].value = saved[k]; });
+      if (!pin && saved.lat) pin = { lat: saved.lat, lng: saved.lng, accuracy: null };
+    }
+  } catch { /* ignore */ }
+  buyDialog.showModal();
+  initMap().catch(() => showErr('pin', 'The map couldn’t load. Check your connection and try again.'));
+}
+
+function showDone(title, msg) {
+  $('#buyDoneTitle').textContent = title;
+  $('#buyDoneText').textContent = msg;
+  buyForm.hidden = true;
+  buyDone.hidden = false;
+  if (!buyDialog.open) buyDialog.showModal();
+}
+
+$$('[data-buy-close]', buyDialog).forEach((b) => b.addEventListener('click', () => buyDialog.close()));
+
+function validate() {
+  const f = buyForm;
+  const errs = {};
+  if (f.name.value.trim().length < 2) errs.name = 'Please enter your name.';
+  const phone = f.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(phone)) errs.phone = 'Enter a valid 10-digit mobile number.';
+  if (!pin) errs.pin = 'Set your delivery spot: tap “Use my location” or tap the map.';
+  if (!f.house.value.trim()) errs.house = 'Enter your flat / house number.';
+  if (f.street.value.trim().length < 3) errs.street = 'Enter your street and area.';
+  if (!/^5\d{5}$/.test(f.pincode.value.trim())) errs.pincode = 'Enter a valid 6-digit pincode.';
+  ['name', 'phone', 'pin', 'house', 'street', 'pincode'].forEach((k) => showErr(k, errs[k] || ''));
+  const first = Object.keys(errs)[0];
+  if (first) (first === 'pin' ? $('#buyMap') : f[first]).scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return !first;
+}
+
+async function confirmPayment(orderId) {
+  showDone('Confirming payment…', 'This takes a few seconds.');
+  try {
+    const r = await postJson('/api/verify-payment', { order_id: orderId });
+    if (r.paid) showDone('Order confirmed', `Thank you! Your order ${orderId} is paid. We’ll call you before the rider arrives.`);
+    else showDone('Payment not completed', `No money was taken for order ${orderId}. You can try again from the product list.`);
+  } catch {
+    showDone('We couldn’t confirm this payment', `If money was deducted, contact us with order ${orderId} and we’ll sort it out.`);
+  }
+}
+
+buyForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!validate()) return;
+  if (!window.Cashfree) { buyStatus.textContent = 'Payments are still loading. Try again in a moment.'; return; }
+  const f = buyForm;
+  const details = {
+    name: f.name.value.trim(), phone: f.phone.value.trim(), house: f.house.value.trim(), street: f.street.value.trim(),
+    landmark: f.landmark.value.trim(), pincode: f.pincode.value.trim(), note: f.note.value.trim(),
+  };
+  const pay = $('#buyPay');
+  pay.disabled = true;
+  buyStatus.textContent = '';
+  try {
+    const order = await postJson('/api/create-order', { product: cart.product, quantity: cart.qty, ...details, ...pin });
+    try { localStorage.setItem(SAVED, JSON.stringify({ ...details, note: undefined, lat: pin.lat, lng: pin.lng })); } catch { /* private mode */ }
+    buyDialog.close(); // Cashfree's modal can't sit above a modal <dialog>
+    const cashfree = window.Cashfree({ mode: order.mode });
+    const result = await cashfree.checkout({ paymentSessionId: order.payment_session_id, redirectTarget: '_modal' });
+    if (result?.redirect) return; // the page is leaving; the return URL confirms it
+    await confirmPayment(order.order_id); // closing the modal lands here too, so always ask the server
+  } catch (err) {
+    if (!buyDialog.open) buyDialog.showModal();
+    buyStatus.textContent = err.message || 'Couldn’t start checkout. Please try again.';
+  } finally { pay.disabled = false; }
+});
+
+$$('[data-buy]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const card = btn.closest('.cut');
+    const price = Number(($('p b', card)?.textContent || '').replace(/\D/g, ''));
+    const pack = ($('.cut__name + p', card)?.textContent || '').split('|')[0].trim();
+    openCheckout({ product: btn.dataset.buy, title: $('.cut__name', card)?.textContent || 'Checkout', pack, price, qty: 1 });
+  });
+});
+
+// Back from a payment that left the page (return_url is /?cf_order=<id>#range)
+{
+  const returned = new URLSearchParams(location.search).get('cf_order');
+  if (returned) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    confirmPayment(returned);
+  }
+}
+
 // in-page links: smooth scroll handled here (CSS smooth-scroll breaks ScrollTrigger's measurements)
 $$('a[href^="#"]').forEach((a) => {
   const id = a.getAttribute('href');

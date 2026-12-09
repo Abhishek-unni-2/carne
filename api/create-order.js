@@ -1,0 +1,75 @@
+// POST /api/create-order → { order_id, payment_session_id, mode }
+// Body: { product, quantity, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
+// The order row is saved (status "pending") before the customer pays, so nothing is lost if they
+// close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
+import { randomBytes } from 'node:crypto';
+import { PRODUCTS, MAX_QTY, SERVICE_AREA, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { db } from './_db.js';
+
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: easy to read out on a phone call
+const newOrderId = () => `CG-${[...randomBytes(7)].map((b) => ALPHABET[b % ALPHABET.length]).join('')}`;
+
+export default route({
+  async POST(req, res) {
+    const { mode } = cashfreeKeys();
+    const b = await readJson(req);
+
+    const item = PRODUCTS[b.product];
+    if (!item) throw fail(400, 'Unknown product.');
+    const qty = b.quantity === undefined ? 1 : Number(b.quantity);
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw fail(400, `Quantity must be between 1 and ${MAX_QTY}.`);
+
+    const name = text(b.name, 80);
+    if (name.length < 2) throw fail(400, 'Please enter your name.');
+    const phone = cleanPhone(b.phone);
+    if (!phone) throw fail(400, 'Please enter a valid 10-digit mobile number.');
+    const house = text(b.house, 120);
+    const street = text(b.street, 160);
+    if (!house) throw fail(400, 'Please enter your flat / house number.');
+    if (street.length < 3) throw fail(400, 'Please enter your street or area.');
+    const landmark = text(b.landmark, 120);
+    const pincode = String(b.pincode ?? '').replace(/\s/g, '');
+    if (!/^5[0-9]{5}$/.test(pincode)) throw fail(400, 'Please enter a valid 6-digit pincode.');
+    const note = text(b.note, 300);
+
+    const lat = Number(b.lat);
+    const lng = Number(b.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw fail(400, 'Please set your delivery location on the map.');
+    const A = SERVICE_AREA;
+    if (lat < A.minLat || lat > A.maxLat || lng < A.minLng || lng > A.maxLng) {
+      throw fail(400, 'Sorry, we only deliver within Bengaluru right now.');
+    }
+    const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
+
+    const items = [{ product: b.product, name: item.name, pack: item.pack, price: item.price, qty }];
+    const amount = item.price * qty;
+    const id = newOrderId();
+
+    const sql = await db();
+    await sql`insert into orders (id, customer_name, phone, house, street, landmark, pincode, lat, lng, loc_accuracy, delivery_note, items, amount)
+              values (${id}, ${name}, ${phone}, ${house}, ${street}, ${landmark}, ${pincode}, ${lat}, ${lng}, ${accuracy}, ${note}, ${JSON.stringify(items)}, ${amount})`;
+
+    let cf;
+    try {
+      cf = await cashfree('/orders', {
+        method: 'POST',
+        body: {
+          order_id: id,
+          order_amount: amount,
+          order_currency: 'INR',
+          customer_details: { customer_id: `c_${phone}`, customer_phone: phone, customer_name: name },
+          order_meta: {
+            // Used when a payment method has to leave the page (some UPI apps, bank 3-D Secure).
+            return_url: `${origin(req)}/?cf_order={order_id}#range`,
+            notify_url: `${origin(req)}/api/cashfree-webhook`,
+          },
+          order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''}`,
+        },
+      });
+    } catch (err) {
+      await sql`delete from orders where id = ${id} and status = 'pending'`.catch(() => {});
+      throw err;
+    }
+    send(res, 200, { order_id: id, payment_session_id: cf.payment_session_id, mode });
+  },
+});

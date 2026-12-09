@@ -148,6 +148,7 @@
               <p class="cut__num">Fresh Chicken</p>
               <h3 class="cut__name">Curry Cut</h3>
               <p>450 g | <b>₹279</b></p>
+              <button class="btn btn--gold" type="button" data-buy="curry-cut">Buy now <span aria-hidden="true">→</span></button>
             </div>
           </article>
           <article class="cut" tabindex="0" data-i="1" aria-label="Breast Boneless">
@@ -157,6 +158,7 @@
               <p class="cut__num">Fresh Chicken</p>
               <h3 class="cut__name">Breast Boneless</h3>
               <p>400 g | <b>₹349</b></p>
+              <button class="btn btn--gold" type="button" data-buy="breast-boneless">Buy now <span aria-hidden="true">→</span></button>
             </div>
           </article>
           <article class="cut" tabindex="0" data-i="2" aria-label="Boneless Thighs">
@@ -166,6 +168,7 @@
               <p class="cut__num">Fresh Chicken</p>
               <h3 class="cut__name">Boneless Thighs</h3>
               <p>300 g | <b>₹299</b></p>
+              <button class="btn btn--gold" type="button" data-buy="boneless-thighs">Buy now <span aria-hidden="true">→</span></button>
             </div>
           </article>
           <article class="cut" tabindex="0" data-i="3" aria-label="Wings with Skin">
@@ -175,6 +178,7 @@
               <p class="cut__num">Fresh Chicken</p>
               <h3 class="cut__name">Wings with Skin</h3>
               <p>250 g | <b>₹169</b></p>
+              <button class="btn btn--gold" type="button" data-buy="wings">Buy now <span aria-hidden="true">→</span></button>
             </div>
           </article>
         </div>
@@ -332,8 +336,91 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <dialog class="buy" id="buy" aria-labelledby="buyTitle">
+    <form class="buy__form" id="buyForm" novalidate>
+      <header class="buy__head">
+        <div>
+          <p class="buy__item" id="buyTitle">Checkout</p>
+          <p class="buy__pack" id="buyPack"></p>
+        </div>
+        <button class="buy__x" type="button" data-buy-close aria-label="Close checkout">×</button>
+      </header>
+
+      <div class="buy__qty">
+        <span>Quantity</span>
+        <div class="qty">
+          <button type="button" data-qty="-1" aria-label="One less">−</button>
+          <output id="buyQty" aria-live="polite">1</output>
+          <button type="button" data-qty="1" aria-label="One more">+</button>
+        </div>
+      </div>
+
+      <h3 class="buy__step">Contact</h3>
+      <div class="buy__row">
+        <div class="field">
+          <label for="b-name">Name <b aria-hidden="true">*</b></label>
+          <input id="b-name" name="name" type="text" autocomplete="name" required maxlength="80">
+          <span class="err" data-berr="name"></span>
+        </div>
+        <div class="field">
+          <label for="b-phone">Mobile <b aria-hidden="true">*</b></label>
+          <input id="b-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="98765 43210">
+          <span class="err" data-berr="phone"></span>
+        </div>
+      </div>
+
+      <h3 class="buy__step">Delivery location</h3>
+      <p class="buy__hint" id="buyLocHint">Tap “Use my location”, then drag the pin to your exact gate so our rider finds you.</p>
+      <div class="buy__mapwrap">
+        <div class="buy__map" id="buyMap" role="application" aria-label="Map: tap or drag the pin to your delivery spot"></div>
+        <button class="buy__locate" type="button" id="buyLocate">◎ Use my location</button>
+      </div>
+      <span class="err" data-berr="pin"></span>
+
+      <h3 class="buy__step">Address</h3>
+      <div class="field">
+        <label for="b-house">Flat / House no. &amp; building <b aria-hidden="true">*</b></label>
+        <input id="b-house" name="house" type="text" autocomplete="address-line1" required maxlength="120" placeholder="e.g. 3B, Lakeview Apartments">
+        <span class="err" data-berr="house"></span>
+      </div>
+      <div class="field">
+        <label for="b-street">Street &amp; area <b aria-hidden="true">*</b></label>
+        <input id="b-street" name="street" type="text" autocomplete="address-line2" required maxlength="160">
+        <span class="err" data-berr="street"></span>
+      </div>
+      <div class="buy__row">
+        <div class="field">
+          <label for="b-landmark">Landmark <small>optional</small></label>
+          <input id="b-landmark" name="landmark" type="text" maxlength="120" placeholder="Near…">
+        </div>
+        <div class="field">
+          <label for="b-pincode">Pincode <b aria-hidden="true">*</b></label>
+          <input id="b-pincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" required maxlength="6">
+          <span class="err" data-berr="pincode"></span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="b-note">Note for the rider <small>optional</small></label>
+        <input id="b-note" name="note" type="text" maxlength="300" placeholder="e.g. Call when you reach the gate">
+      </div>
+
+      <footer class="buy__foot">
+        <p class="buy__total">Total <b id="buyTotal">₹0</b></p>
+        <button class="btn btn--gold" type="submit" id="buyPay">Pay securely <span aria-hidden="true">→</span></button>
+      </footer>
+      <p class="buy__status" id="buyStatus" role="alert"></p>
+    </form>
+
+    <div class="buy__done" id="buyDone" hidden>
+      <p class="buy__item" id="buyDoneTitle">Order confirmed</p>
+      <p id="buyDoneText"></p>
+      <button class="btn btn--gold" type="button" data-buy-close>Done</button>
+    </div>
+  </dialog>
+
   <script src="assets/vendor/gsap.min.js"></script>
   <script src="assets/vendor/ScrollTrigger.min.js"></script>
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js" defer></script>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>
