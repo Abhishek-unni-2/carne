@@ -206,8 +206,27 @@ const buyForm = $('#buyForm');
 const buyDone = $('#buyDone');
 const buyStatus = $('#buyStatus');
 const SAVED = 'cg_customer';         // remembered on this device so repeat orders are one tap
-const BLR = [12.955, 77.63];         // map starts over the delivery neighbourhoods
-let cart = null;                     // { product, title, pack, price, qty }
+const BLR = [12.905, 77.665];        // map starts over the delivery neighbourhoods
+
+function distanceKm(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+const outsideArea = (p) => Boolean(area && p && distanceKm(area.lat, area.lng, p.lat, p.lng) > area.radius_km);
+const OUTSIDE_MSG = () => `Sorry, we don’t deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen: HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura.`;
+
+// Shade the delivery circle on the checkout map once both the map and the area are known.
+function drawArea() {
+  if (!map || !area || areaCircle) return;
+  areaCircle = window.L.circle([area.lat, area.lng], {
+    radius: area.radius_km * 1000, color: '#c7a35f', weight: 2, dashArray: '6 6', fillColor: '#c7a35f', fillOpacity: 0.08, interactive: false,
+  }).addTo(map);
+  if (!pin) map.fitBounds(areaCircle.getBounds(), { padding: [10, 10] });
+}
+let cart = null;                     // { product, title, packs: [{ id, label, price }], pack, qty }
+let area = null;                     // delivery circle from the server: { lat, lng, radius_km }
+let areaCircle;
 let pin = null;                      // { lat, lng, accuracy }
 let slotDays = [];                   // from /api/slots
 let pick = { date: null, slot: null };
@@ -242,7 +261,8 @@ async function initMap() {
     map.on('click', (e) => setPin(e.latlng.lat, e.latlng.lng, null));
   }
   requestAnimationFrame(() => map.invalidateSize());
-  if (pin) placeMarker(), map.setView([pin.lat, pin.lng], 17);
+  drawArea();
+  if (pin) placeMarker(), map.setView([pin.lat, pin.lng], 17), checkPin();
 }
 
 function placeMarker() {
@@ -261,11 +281,21 @@ function setPin(lat, lng, accuracy, move = true) {
   pin = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), accuracy };
   placeMarker();
   if (move) map.setView([lat, lng], Math.max(map.getZoom(), 17));
-  showErr('pin', '');
   $('#buyLocHint').textContent = accuracy > 60
     ? `Location found, accurate to about ${Math.round(accuracy)} m. Drag the pin to your exact gate.`
     : 'Pin set. Drag it if it isn’t exactly at your gate.';
-  suggestAddress(pin.lat, pin.lng);
+  if (checkPin()) suggestAddress(pin.lat, pin.lng);
+}
+
+// Tell the customer straight away if the pin is outside the delivery circle. Returns true if it's inside.
+function checkPin() {
+  const out = outsideArea(pin);
+  marker?.getElement()?.classList.toggle('pin--out', out);
+  // Outside: zoom out so the customer sees the delivery circle and how far away their pin is.
+  if (out && areaCircle) map.fitBounds(areaCircle.getBounds().extend([pin.lat, pin.lng]), { padding: [20, 20] });
+  showErr('pin', out ? OUTSIDE_MSG() : '');
+  $('#buyPay').disabled = out;
+  return !out;
 }
 
 // Fill street/pincode from the pin, but never overwrite what the customer typed.
@@ -317,9 +347,17 @@ function showErr(name, msg) {
 }
 
 const rupees = (n) => `₹${n.toLocaleString('en-IN')}`;
+const currentPack = () => cart.packs.find((p) => p.id === cart.pack) || cart.packs[0];
 function renderCart() {
+  const pack = currentPack();
+  const packs = $('#buyPacks');
+  packs.hidden = cart.packs.length < 2;
+  packs.innerHTML = cart.packs.map((p) => `<button type="button" role="radio" class="chip-slot" data-pack="${p.id}" aria-checked="${p.id === pack.id}">
+    <b>${p.label}</b><small>${rupees(p.price)}</small></button>`).join('');
+  $$('[data-pack]', packs).forEach((b) => b.addEventListener('click', () => { cart.pack = b.dataset.pack; renderCart(); }));
+  $('#buyPack').textContent = `${pack.label} · ${rupees(pack.price)} each`;
   $('#buyQty').textContent = cart.qty;
-  $('#buyTotal').textContent = rupees(cart.price * cart.qty);
+  $('#buyTotal').textContent = rupees(pack.price * cart.qty);
   $('[data-qty="-1"]', buyForm).disabled = cart.qty <= 1;
   $('[data-qty="1"]', buyForm).disabled = cart.qty >= 10;
 }
@@ -375,7 +413,11 @@ function renderSlots() {
 async function loadSlots() {
   try {
     const r = await fetch('/api/slots', { cache: 'no-store' });
-    slotDays = (await r.json()).days || [];
+    const data = await r.json();
+    slotDays = data.days || [];
+    area = data.area || null;
+    drawArea();
+    if (pin) checkPin();
   } catch { slotDays = []; }
   // keep the customer's choice if it's still open, else take the first open slot
   const still = slotDays.find((d) => d.date === pick.date)?.slots.find((x) => x.id === pick.slot && x.state === 'open');
@@ -394,7 +436,6 @@ async function loadSlots() {
 function openCheckout(next) {
   cart = next;
   $('#buyTitle').textContent = cart.title;
-  $('#buyPack').textContent = `${cart.pack} · ${rupees(cart.price)} each`;
   renderCart();
   buyStatus.textContent = '';
   buyForm.hidden = false;
@@ -434,6 +475,7 @@ function validate() {
   if (!/^[6-9]\d{9}$/.test(phone)) errs.phone = 'Enter a valid 10-digit mobile number.';
   if (!pick.slot) errs.slot = 'Choose a delivery slot.';
   if (!pin) errs.pin = 'Set your delivery spot: tap “Use my location” or tap the map.';
+  else if (outsideArea(pin)) errs.pin = OUTSIDE_MSG();
   if (!f.house.value.trim()) errs.house = 'Enter your flat / house number.';
   if (f.street.value.trim().length < 3) errs.street = 'Enter your street and area.';
   if (!/^[1-9]\d{5}$/.test(f.pincode.value.trim())) errs.pincode = 'Enter a valid 6-digit pincode.';
@@ -473,7 +515,7 @@ buyForm.addEventListener('submit', async (e) => {
   try {
     let order;
     try {
-      order = await postJson('/api/create-order', { product: cart.product, quantity: cart.qty, slot_date: pick.date, slot: pick.slot, ...details, ...pin });
+      order = await postJson('/api/create-order', { product: cart.product, pack: currentPack().id, quantity: cart.qty, slot_date: pick.date, slot: pick.slot, ...details, ...pin });
     } catch (err) {
       if (/slot/i.test(err.message)) { showErr('slot', err.message); loadSlots(); $('#buySlots').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       throw err;
@@ -499,9 +541,8 @@ $$('[data-buy]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     const card = btn.closest('.cut');
-    const price = Number(($('p b', card)?.textContent || '').replace(/\D/g, ''));
-    const pack = ($('.cut__name + p', card)?.textContent || '').split('|')[0].trim();
-    openCheckout({ product: btn.dataset.buy, title: $('.cut__name', card)?.textContent || 'Checkout', pack, price, qty: 1 });
+    const packs = JSON.parse(btn.dataset.packs);
+    openCheckout({ product: btn.dataset.buy, title: $('.cut__name', card)?.textContent || 'Checkout', packs, pack: packs[0].id, qty: 1 });
   });
 });
 

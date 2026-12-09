@@ -1,8 +1,8 @@
 // /api/slots
-//   GET              → { days: [{ date, slots: [{ id, label, state: open|full|closed|past, left }] }] }  (public, for checkout)
+//   GET              → { area: { lat, lng, radius_km } | null, days: [{ date, slots: [{ id, label, state: open|full|closed|past, left }] }] }  (public, for checkout)
 //   PATCH (owner)    { defaults: { morning, midday, evening } }       → default limit per slot
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
-import { route, fail, send, readJson } from './_lib.js';
+import { route, fail, send, readJson, publicArea } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { SLOT_IDS, availability } from './_slots.js';
@@ -15,7 +15,7 @@ const limit = (v) => {
 
 export default route({
   async GET(req, res) {
-    send(res, 200, { days: await availability(await db()) });
+    send(res, 200, { area: publicArea(), days: await availability(await db()) });
   },
 
   async PATCH(req, res) {

@@ -1,10 +1,10 @@
 // POST /api/create-order → { order_id, payment_session_id, mode }
-// Body: { product, quantity, slot_date, slot, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
+// Body: { product, pack?, quantity, slot_date, slot, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
 // → { order_id, payment_session_id, mode, track_token }
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
-import { PRODUCTS, MAX_QTY, SERVICE_AREA, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { PRODUCTS, MAX_QTY, SERVICE_AREA, inServiceArea, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
 import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
 
@@ -16,8 +16,12 @@ export default route({
     const { mode } = cashfreeKeys();
     const b = await readJson(req);
 
-    const item = PRODUCTS[b.product];
-    if (!item) throw fail(400, 'Unknown product.');
+    const product = PRODUCTS[b.product];
+    if (!product) throw fail(400, 'Unknown product.');
+    const packId = b.pack === undefined ? Object.keys(product.packs)[0] : String(b.pack);
+    const pack = product.packs[packId];
+    if (!pack) throw fail(400, 'Please choose a pack size.');
+    const item = { name: product.name, pack: pack.label, price: pack.price };
     const qty = b.quantity === undefined ? 1 : Number(b.quantity);
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw fail(400, `Quantity must be between 1 and ${MAX_QTY}.`);
 
@@ -37,10 +41,9 @@ export default route({
     const lat = Number(b.lat);
     const lng = Number(b.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw fail(400, 'Please set your delivery location on the map.');
-    const A = SERVICE_AREA;
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw fail(400, 'Please set your delivery location on the map.');
-    if (A && (lat < A.minLat || lat > A.maxLat || lng < A.minLng || lng > A.maxLng)) {
-      throw fail(400, 'Sorry, we only deliver within Bengaluru right now.');
+    if (!inServiceArea(lat, lng)) {
+      throw fail(400, `Sorry, we don't deliver to this location yet. We currently deliver within ${SERVICE_AREA.radiusKm} km of our kitchen.`);
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
 
@@ -49,7 +52,7 @@ export default route({
     if (!bookableDates().includes(slotDate) || !SLOT_IDS.includes(slot)) throw fail(400, 'Please choose a delivery slot.');
     if (Date.now() >= closesAt(slotDate, slot).getTime()) throw fail(409, 'That slot has just closed. Please pick another.');
 
-    const items = [{ product: b.product, name: item.name, pack: item.pack, price: item.price, qty }];
+    const items = [{ product: b.product, pack_id: packId, name: item.name, pack: item.pack, price: item.price, qty }];
     const amount = item.price * qty;
     const id = newOrderId();
 

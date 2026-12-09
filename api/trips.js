@@ -9,7 +9,7 @@
 //         remove { order_id }               owner, planned trips
 //         move { order_id, dir: -1 | 1 }    owner, planned trips: reorder stops
 //         delete                            owner, planned trips: releases its orders
-import { route, fail, send, readJson, query } from './_lib.js';
+import { route, fail, send, readJson, query, publicArea } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { SLOTS, SLOT_IDS, capacities, bookedCounts, istDate, addDays, closesAt } from './_slots.js';
@@ -84,7 +84,7 @@ export default route({
       const c = counts[k] || { paid: 0, held: 0 };
       return { id: x.id, label: x.label, capacity: caps[k], custom: overridden.has(k), booked: c.paid, held: c.held, closes_at: closesAt(date, x.id) };
     });
-    send(res, 200, { date, slot, orders, trips, riders, slots, today: istDate(), max_date: addDays(istDate(), 2) });
+    send(res, 200, { date, slot, orders, trips, riders, slots, area: publicArea(), today: istDate(), max_date: addDays(istDate(), 2) });
   },
 
   async POST(req, res) {

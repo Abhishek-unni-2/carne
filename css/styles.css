@@ -588,7 +588,11 @@ html.menu-open .nav::before{background:transparent;backdrop-filter:none;-webkit-
 .buy__step{margin:.6rem 0 -.3rem;font:600 .72rem/1 var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:var(--ivory);opacity:.6}
 .buy__row{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
 @media (max-width:30rem){.buy__row{grid-template-columns:1fr}}
-.days,.slots{display:grid;gap:.5rem}
+.days,.slots,.packs{display:grid;gap:.5rem}
+.packs{grid-template-columns:repeat(2,1fr)}
+.pin.pin--out span{background:#e0563b;border-color:#fff}
+.buy .btn:disabled{opacity:.45;cursor:not-allowed}
+.cut__sep{opacity:.5;margin:0 .35rem}
 .days{grid-template-columns:repeat(3,1fr)}
 .slots{grid-template-columns:repeat(3,1fr);margin-top:-.4rem}
 @media (max-width:26rem){.slots{grid-template-columns:1fr}}

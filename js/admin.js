@@ -594,8 +594,12 @@ function renderTrips() {
 function renderBoardMap(fit) {
   const d = board.data;
   if (!boardMap) {
-    boardMap = L().map('dMap', { scrollWheelZoom: true }).setView([12.955, 77.63], 12);
+    boardMap = L().map('dMap', { scrollWheelZoom: true }).setView(d.area ? [d.area.lat, d.area.lng] : [12.905, 77.665], 13);
     tiles(boardMap);
+    if (d.area) {
+      L().circle([d.area.lat, d.area.lng], { radius: d.area.radius_km * 1000, color: '#c7a35f', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(boardMap);
+      L().marker([d.area.lat, d.area.lng], { icon: L().divIcon({ className: 'kitchen', html: '🏠', iconSize: [28, 28] }), interactive: false }).addTo(boardMap);
+    }
     boardLayer = L().layerGroup().addTo(boardMap);
   }
   requestAnimationFrame(() => boardMap.invalidateSize());

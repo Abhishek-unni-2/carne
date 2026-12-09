@@ -39,6 +39,7 @@ SESSION_SECRET=...         # 32+ random characters; changing it logs everyone ou
 
 **Staff panel (`/admin`):** the owner sees stats, all orders, the delivery pin with a Google Maps directions link, assigns riders and changes status. Riders log in with their mobile number and see only their orders: Navigate, Call, Picked up, Delivered. Add riders in the Riders tab.
 
-- Prices: `PRODUCTS` in `api/_lib.js` (keep in sync with `index.html`). Delivery area: `SERVICE_AREA` in the same file.
+- Prices and pack sizes: `PRODUCTS` in `api/_lib.js` (keep in sync with the cards and `data-packs` in `index.html`).
+- Delivery area: a circle around the kitchen. Set `KITCHEN_LAT`, `KITCHEN_LNG` (and optionally `DELIVERY_RADIUS_KM`, default 3) in `.env` / Vercel. Checkout shows the circle and refuses pins outside it; the server checks again. Without them there is no limit.
 - Order status: pending → paid → out_for_delivery → delivered (or cancelled). Refunds are done in the Cashfree dashboard.
 - Map: OpenStreetMap tiles via Leaflet (`assets/vendor/leaflet`), address suggestions from Nominatim. No API keys.

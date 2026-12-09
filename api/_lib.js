@@ -1,19 +1,34 @@
 // Shared by the /api functions. Files starting with "_" are not routes on Vercel.
 
 // Prices live on the server so the browser can't change what gets charged.
-// Keep in sync with the prices shown in index.html (#range).
+// Keep in sync with the prices shown in index.html (#range, the data-packs on each Buy button).
 export const PRODUCTS = {
-  'curry-cut':       { name: 'Curry Cut',       pack: '450 g', price: 279 }, // rupees
-  'breast-boneless': { name: 'Breast Boneless', pack: '400 g', price: 349 },
-  'boneless-thighs': { name: 'Boneless Thighs', pack: '300 g', price: 299 },
-  'wings':           { name: 'Wings with Skin', pack: '250 g', price: 169 },
-};
+  'curry-cut':       { name: 'Curry Cut',       packs: { '450g': { label: '450 g', price: 199 }, '1kg': { label: '1 kg', price: 399 } } },
+  'breast-boneless': { name: 'Breast Boneless', packs: { '400g': { label: '400 g', price: 299 }, '1kg': { label: '1 kg', price: 599 } } },
+  'boneless-thighs': { name: 'Boneless Thighs', packs: { '450g': { label: '450 g', price: 349 } } },
+  'wings':           { name: 'Wings with Skin', packs: { '250g': { label: '250 g', price: 149 } } },
+}; // prices in rupees
 export const MAX_QTY = 10;
 
-// Orders are only accepted with a pin inside this box. null = deliver anywhere (testing).
-// Before launch, switch back to greater Bengaluru:
-//   export const SERVICE_AREA = { minLat: 12.75, maxLat: 13.25, minLng: 77.35, maxLng: 77.9 };
-export const SERVICE_AREA = null;
+// Delivery area: a circle around the kitchen. Straight-line distance, not road distance.
+// The kitchen's position can also come from KITCHEN_LAT / KITCHEN_LNG (e.g. in Vercel) without a code change.
+// lat/lng null = no limit (testing only).
+const envNum = (v) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+export const SERVICE_AREA = {
+  lat: envNum(process.env.KITCHEN_LAT) ?? null,
+  lng: envNum(process.env.KITCHEN_LNG) ?? null,
+  radiusKm: envNum(process.env.DELIVERY_RADIUS_KM) ?? 3,
+};
+
+export function distanceKm(lat1, lng1, lat2, lng2) {
+  const rad = (d) => (d * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+export const inServiceArea = (lat, lng) =>
+  SERVICE_AREA.lat === null || distanceKm(SERVICE_AREA.lat, SERVICE_AREA.lng, lat, lng) <= SERVICE_AREA.radiusKm;
+export const publicArea = () =>
+  SERVICE_AREA.lat === null ? null : { lat: SERVICE_AREA.lat, lng: SERVICE_AREA.lng, radius_km: SERVICE_AREA.radiusKm };
 
 /* ───────── errors & responses ───────── */
 // fail(400, 'message') → an error whose message is safe to show the customer.
