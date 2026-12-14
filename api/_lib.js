@@ -7,7 +7,18 @@ export const PRODUCTS = {
   'breast-boneless': { name: 'Breast Boneless', packs: { '400g': { label: '400 g', price: 299 }, '1kg': { label: '1 kg', price: 599 } } },
   'boneless-thighs': { name: 'Boneless Thighs', packs: { '450g': { label: '450 g', price: 349 } } },
   'wings':           { name: 'Wings with Skin', packs: { '250g': { label: '250 g', price: 149 } } },
+  // Combos: one fixed bundle at one price
+  'family-weekend-combo': { name: 'Family Weekend Combo', packs: { combo: { label: 'Curry Cut 1 kg + Wings 250 g', price: 499 } } },
+  'protein-lover-combo':  { name: 'Protein Lover Combo',  packs: { combo: { label: 'Breast Boneless 400 g + Boneless Thighs 450 g', price: 549 } } },
+  'weekend-feast-combo':  { name: 'Weekend Feast Combo',  packs: { combo: { label: 'Curry Cut 1 kg + Breast Boneless 400 g + Wings 250 g', price: 699 } } },
 }; // prices in rupees
+
+// Offers. The server applies them; the browser only displays what the server quotes.
+export const OFFERS = {
+  firstOrders: { count: 5, discount: 30, minSubtotal: 299 }, // ₹30 off a customer's first 5 paid orders (by mobile), items ≥ ₹299
+  freeDeliveryFrom: 399,                                      // items total at or above this: free delivery
+  deliveryFee: 0,                                             // below it (0 = delivery always free)
+};
 export const MAX_QTY = 10;
 
 // Delivery area: a circle around the kitchen. Straight-line distance, not road distance.

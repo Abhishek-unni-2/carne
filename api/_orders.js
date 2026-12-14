@@ -1,5 +1,28 @@
 // Payment confirmation shared by verify-payment, the Cashfree webhook and the admin "recheck".
-import { cashfree } from './_lib.js';
+import { cashfree, OFFERS } from './_lib.js';
+
+// What a customer pays for an items total. phone (optional) decides the first-orders discount.
+export async function quote(sql, subtotal, phone) {
+  const f = OFFERS.firstOrders;
+  let paidBefore = null;
+  if (phone) {
+    const [r] = await sql`select count(*)::int as n from orders where phone = ${phone} and status in ('paid','out_for_delivery','delivered')`;
+    paidBefore = r.n;
+  }
+  const eligible = paidBefore !== null && paidBefore < f.count;
+  const discount = eligible && subtotal >= f.minSubtotal ? f.discount : 0;
+  const deliveryFee = subtotal >= OFFERS.freeDeliveryFrom ? 0 : OFFERS.deliveryFee;
+  return {
+    subtotal,
+    discount,
+    delivery_fee: deliveryFee,
+    total: subtotal - discount + deliveryFee,
+    // for the checkout's hints
+    offer: paidBefore === null ? null // no mobile number yet
+      : { eligible, orders_left: eligible ? f.count - paidBefore : 0, min_subtotal: f.minSubtotal, amount: f.discount },
+    free_delivery_from: OFFERS.freeDeliveryFrom,
+  };
+}
 
 // Asks Cashfree for the truth and moves a pending order to paid. Safe to call any number of times.
 export async function syncPayment(sql, orderId) {

@@ -73,6 +73,10 @@ async function migrate(sql) {
     sql`alter table orders add column if not exists stop_no integer`,
     sql`alter table orders add column if not exists track_token text`,
     sql`create index if not exists orders_slot_idx on orders (slot_date, slot)`,
+    sql`alter table orders add column if not exists subtotal integer`,
+    sql`alter table orders add column if not exists discount integer not null default 0`,
+    sql`alter table orders add column if not exists delivery_fee integer not null default 0`,
+    sql`create index if not exists orders_phone_idx on orders (phone)`,
     sql`create unique index if not exists orders_track_idx on orders (track_token)`,
     sql`create table if not exists settings (key text primary key, value jsonb not null)`,
     sql`create table if not exists slot_caps (

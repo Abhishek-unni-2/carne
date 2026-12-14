@@ -347,7 +347,9 @@ function renderDrawer(o) {
     <section class="block">
       <h3>Items</h3>
       <ul class="items">${o.items.map((i) => `<li><span>${esc(i.name)} · ${esc(i.pack)} × ${i.qty}</span><b>${rupees(i.price * i.qty)}</b></li>`).join('')}
-        <li class="items__total"><span>Total ${o.payment_method ? `(${esc(o.payment_method.replace(/_/g, ' '))})` : ''}</span><b>${rupees(o.amount)}</b></li></ul>
+        ${o.discount ? `<li><span>First-order discount</span><b>−${rupees(o.discount)}</b></li>` : ''}
+        ${o.delivery_fee ? `<li><span>Delivery</span><b>${rupees(o.delivery_fee)}</b></li>` : ''}
+        <li class="items__total"><span>Total paid ${o.payment_method ? `(${esc(o.payment_method.replace(/_/g, ' '))})` : ''}</span><b>${rupees(o.amount)}</b></li></ul>
     </section>
 
     <section class="block">

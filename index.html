@@ -183,6 +183,48 @@
           </article>
         </div>
       </div>
+
+      <div class="wrap combos" id="combos">
+        <div class="combos__head">
+          <div>
+            <p class="eyebrow">Combos</p>
+            <h3 class="combos__title">More for the table, <em>for less.</em></h3>
+          </div>
+          <p class="offer"><b>₹30 off</b> your first 5 orders of ₹299 or more · <b>Free delivery</b> on every order</p>
+        </div>
+        <div class="combos__grid">
+          <article class="combo">
+            <p class="combo__num">01</p>
+            <h3 class="combo__name">Family Weekend Combo</h3>
+            <p class="combo__line">Two favourites for a weekend table.</p>
+            <ul class="combo__items"><li>Curry Cut 1 kg</li><li>Wings with Skin 250 g</li></ul>
+            <div class="combo__foot">
+              <p class="combo__price">₹499</p>
+              <button class="btn btn--gold" type="button" data-buy="family-weekend-combo" data-title="Family Weekend Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Wings 250 g&quot;, &quot;price&quot;: 499}]">Buy now <span aria-hidden="true">→</span></button>
+            </div>
+          </article>
+          <article class="combo">
+            <p class="combo__num">02</p>
+            <h3 class="combo__name">Protein Lover Combo</h3>
+            <p class="combo__line">Lean breast and juicy thighs, both boneless.</p>
+            <ul class="combo__items"><li>Breast Boneless 400 g</li><li>Boneless Thighs 450 g</li></ul>
+            <div class="combo__foot">
+              <p class="combo__price">₹549</p>
+              <button class="btn btn--gold" type="button" data-buy="protein-lover-combo" data-title="Protein Lover Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Breast Boneless 400 g + Boneless Thighs 450 g&quot;, &quot;price&quot;: 549}]">Buy now <span aria-hidden="true">→</span></button>
+            </div>
+          </article>
+          <article class="combo">
+            <p class="combo__num">03</p>
+            <h3 class="combo__name">Weekend Feast Combo</h3>
+            <p class="combo__line">Curry, grill and starters in one order.</p>
+            <ul class="combo__items"><li>Curry Cut 1 kg</li><li>Breast Boneless 400 g</li><li>Wings with Skin 250 g</li></ul>
+            <div class="combo__foot">
+              <p class="combo__price">₹699</p>
+              <button class="btn btn--gold" type="button" data-buy="weekend-feast-combo" data-title="Weekend Feast Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Breast Boneless 400 g + Wings 250 g&quot;, &quot;price&quot;: 699}]">Buy now <span aria-hidden="true">→</span></button>
+            </div>
+          </article>
+        </div>
+      </div>
     </section>
 
     <!-- 5 · QUALITY & TRUST -->
@@ -410,6 +452,9 @@
         <label for="b-note">Note for the rider <small>optional</small></label>
         <input id="b-note" name="note" type="text" maxlength="300" placeholder="e.g. Call when you reach the gate">
       </div>
+
+      <dl class="buy__sum" id="buySum"></dl>
+      <p class="buy__offer" id="buyOffer"></p>
 
       <footer class="buy__foot">
         <p class="buy__total">Total <b id="buyTotal">₹0</b></p>

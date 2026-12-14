@@ -14,7 +14,7 @@ export default route({
     if (o.status === 'pending') await syncPayment(sql, o.id); // they may be checking right after paying
 
     [o] = await sql`
-      select o.id, o.status, o.items, o.amount, to_char(o.slot_date, 'YYYY-MM-DD') as slot_date, o.slot,
+      select o.id, o.status, o.items, o.amount, o.discount, o.delivery_fee, to_char(o.slot_date, 'YYYY-MM-DD') as slot_date, o.slot,
              o.customer_name, o.street, o.pincode, o.created_at, o.paid_at, o.out_at, o.delivered_at, o.cancelled_at,
              o.stop_no, split_part(r.name, ' ', 1) as rider_first_name,
              (select count(*)::int from orders x

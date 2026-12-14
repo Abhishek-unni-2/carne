@@ -1,11 +1,13 @@
 // POST /api/create-order → { order_id, payment_session_id, mode }
 // Body: { product, pack?, quantity, slot_date, slot, name, phone, house, street, landmark?, pincode, lat, lng, accuracy?, note? }
 // → { order_id, payment_session_id, mode, track_token }
+// With { preview: true } it only prices the order (product, pack, quantity, phone?) → the quote from _orders.js.
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
 import { PRODUCTS, MAX_QTY, SERVICE_AREA, inServiceArea, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
+import { quote } from './_orders.js';
 import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: easy to read out on a phone call
@@ -24,6 +26,11 @@ export default route({
     const item = { name: product.name, pack: pack.label, price: pack.price };
     const qty = b.quantity === undefined ? 1 : Number(b.quantity);
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw fail(400, `Quantity must be between 1 and ${MAX_QTY}.`);
+
+    if (b.preview) {
+      const sql = await db();
+      return send(res, 200, await quote(sql, item.price * qty, cleanPhone(b.phone)));
+    }
 
     const name = text(b.name, 80);
     if (name.length < 2) throw fail(400, 'Please enter your name.');
@@ -53,20 +60,23 @@ export default route({
     if (Date.now() >= closesAt(slotDate, slot).getTime()) throw fail(409, 'That slot has just closed. Please pick another.');
 
     const items = [{ product: b.product, pack_id: packId, name: item.name, pack: item.pack, price: item.price, qty }];
-    const amount = item.price * qty;
+    const subtotal = item.price * qty;
     const id = newOrderId();
 
     const track = randomBytes(18).toString('base64url');
 
     const sql = await db();
+    const price = await quote(sql, subtotal, phone);
+    const amount = price.total;
     const cap = (await capacities(sql, [slotDate])).caps[`${slotDate}|${slot}`];
     if (!(cap > 0)) throw fail(409, 'That slot is closed. Please pick another.');
     // Count and insert in one statement, so two customers can't both take the last place.
     const inserted = await sql`
       insert into orders (id, customer_name, phone, house, street, landmark, pincode, lat, lng, loc_accuracy,
-                          delivery_note, items, amount, slot_date, slot, track_token)
+                          delivery_note, items, amount, slot_date, slot, track_token, subtotal, discount, delivery_fee)
       select ${id}, ${name}, ${phone}, ${house}, ${street}, ${landmark}, ${pincode}, ${lat}::float8, ${lng}::float8,
-             ${accuracy}::real, ${note}, ${JSON.stringify(items)}::jsonb, ${amount}::int, ${slotDate}::date, ${slot}, ${track}
+             ${accuracy}::real, ${note}, ${JSON.stringify(items)}::jsonb, ${amount}::int, ${slotDate}::date, ${slot}, ${track},
+             ${subtotal}::int, ${price.discount}::int, ${price.delivery_fee}::int
       where (select count(*) from orders
              where slot_date = ${slotDate}::date and slot = ${slot}
                and (status in ('paid','out_for_delivery','delivered')
@@ -97,6 +107,6 @@ export default route({
       await sql`delete from orders where id = ${id} and status = 'pending'`.catch(() => {});
       throw err;
     }
-    send(res, 200, { order_id: id, payment_session_id: cf.payment_session_id, mode, track_token: track });
+    send(res, 200, { order_id: id, payment_session_id: cf.payment_session_id, mode, track_token: track, amount, discount: price.discount });
   },
 });

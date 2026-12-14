@@ -15,7 +15,8 @@ const MONTH = `(date_trunc('month', now() at time zone ${IST}) at time zone ${IS
 const COLUMNS = `o.id, o.created_at, o.updated_at, o.status, o.customer_name, o.phone, o.house, o.street, o.landmark,
   o.pincode, o.lat, o.lng, o.loc_accuracy, o.delivery_note, o.items, o.amount, o.payment_method, o.paid_at,
   o.out_at, o.delivered_at, o.cancelled_at, o.rider_id, r.name as rider_name, r.phone as rider_phone,
-  to_char(o.slot_date, 'YYYY-MM-DD') as slot_date, o.slot, o.trip_id, o.stop_no, o.track_token`;
+  to_char(o.slot_date, 'YYYY-MM-DD') as slot_date, o.slot, o.trip_id, o.stop_no, o.track_token,
+  o.subtotal, o.discount, o.delivery_fee`;
 
 const VIEWS = {
   active: `o.status in ('paid','out_for_delivery')`,

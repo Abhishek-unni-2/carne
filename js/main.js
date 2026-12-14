@@ -226,6 +226,7 @@ function drawArea() {
 }
 let cart = null;                     // { product, title, packs: [{ id, label, price }], pack, qty }
 let area = null;                     // delivery circle from the server: { lat, lng, radius_km }
+let priced = null;                   // last quote from the server: { subtotal, discount, delivery_fee, total, offer }
 let areaCircle;
 let pin = null;                      // { lat, lng, accuracy }
 let slotDays = [];                   // from /api/slots
@@ -357,10 +358,51 @@ function renderCart() {
   $$('[data-pack]', packs).forEach((b) => b.addEventListener('click', () => { cart.pack = b.dataset.pack; renderCart(); }));
   $('#buyPack').textContent = `${pack.label} · ${rupees(pack.price)} each`;
   $('#buyQty').textContent = cart.qty;
-  $('#buyTotal').textContent = rupees(pack.price * cart.qty);
+  renderSum();
+  requestQuote();
   $('[data-qty="-1"]', buyForm).disabled = cart.qty <= 1;
   $('[data-qty="1"]', buyForm).disabled = cart.qty >= 10;
 }
+// Price breakdown. The server decides the discount (it knows how many orders this mobile number has
+// already paid for); until it answers, show the plain items total.
+function renderSum() {
+  const subtotal = currentPack().price * cart.qty;
+  const q = priced && priced.subtotal === subtotal ? priced : null;
+  const discount = q?.discount || 0;
+  const fee = q ? q.delivery_fee : 0;
+  $('#buySum').innerHTML = `
+    <div><dt>Items</dt><dd>${rupees(subtotal)}</dd></div>
+    ${discount ? `<div class="buy__save"><dt>First-order discount</dt><dd>−${rupees(discount)}</dd></div>` : ''}
+    <div><dt>Delivery</dt><dd>${fee ? rupees(fee) : 'Free'}</dd></div>`;
+  $('#buyTotal').textContent = rupees(subtotal - discount + fee);
+  const o = q?.offer;
+  let hint = '';
+  if (!o) hint = 'New here? Enter your mobile number: ₹30 off your first 5 orders of ₹299 or more.';
+  else if (o.eligible && !discount) hint = `Add ${rupees(o.min_subtotal - subtotal)} more to get ₹${o.amount} off (first-orders offer, ${o.orders_left} left).`;
+  else if (o.eligible && discount) hint = `₹${o.amount} off applied: ${o.orders_left === 1 ? 'this is your last discounted order' : `${o.orders_left - 1} more discounted orders after this one`}.`;
+  $('#buyOffer').textContent = hint;
+}
+
+let quoteTimer;
+let quoteSeq = 0;
+function requestQuote() {
+  clearTimeout(quoteTimer);
+  quoteTimer = setTimeout(async () => {
+    const seq = ++quoteSeq;
+    const digits = buyForm.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '');
+    try {
+      const q = await postJson('/api/create-order', {
+        preview: true, product: cart.product, pack: currentPack().id, quantity: cart.qty,
+        ...(/^[6-9]\d{9}$/.test(digits) && { phone: digits }),
+      });
+      if (seq !== quoteSeq) return; // a newer request is on its way
+      priced = q;
+      renderSum();
+    } catch { /* keep the plain total */ }
+  }, 350);
+}
+buyForm.phone.addEventListener('input', requestQuote);
+
 $$('[data-qty]', buyForm).forEach((b) => b.addEventListener('click', () => {
   cart.qty = Math.min(10, Math.max(1, cart.qty + Number(b.dataset.qty)));
   renderCart();
@@ -435,6 +477,7 @@ async function loadSlots() {
 
 function openCheckout(next) {
   cart = next;
+  priced = null;
   $('#buyTitle').textContent = cart.title;
   renderCart();
   buyStatus.textContent = '';
@@ -523,7 +566,7 @@ buyForm.addEventListener('submit', async (e) => {
     try {
       localStorage.setItem(SAVED, JSON.stringify({ ...details, note: undefined, lat: pin.lat, lng: pin.lng }));
       const recent = JSON.parse(localStorage.getItem(ORDERS) || '[]').filter((o) => o.id !== order.order_id);
-      recent.unshift({ id: order.order_id, token: order.track_token, date: pick.date, slot: pick.slot, label: slotText(pick.date, pick.slot) });
+      recent.unshift({ id: order.order_id, token: order.track_token, date: pick.date, slot: pick.slot, label: slotText(pick.date, pick.slot), amount: order.amount });
       localStorage.setItem(ORDERS, JSON.stringify(recent.slice(0, 10)));
     } catch { /* private mode */ }
     buyDialog.close(); // Cashfree's modal can't sit above a modal <dialog>
@@ -542,7 +585,8 @@ $$('[data-buy]').forEach((btn) => {
     e.stopPropagation();
     const card = btn.closest('.cut');
     const packs = JSON.parse(btn.dataset.packs);
-    openCheckout({ product: btn.dataset.buy, title: $('.cut__name', card)?.textContent || 'Checkout', packs, pack: packs[0].id, qty: 1 });
+    const title = btn.dataset.title || $('.cut__name', card)?.textContent || 'Checkout';
+    openCheckout({ product: btn.dataset.buy, title, packs, pack: packs[0].id, qty: 1 });
   });
 });
 

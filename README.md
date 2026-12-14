@@ -39,6 +39,8 @@ SESSION_SECRET=...         # 32+ random characters; changing it logs everyone ou
 
 **Staff panel (`/admin`):** the owner sees stats, all orders, the delivery pin with a Google Maps directions link, assigns riders and changes status. Riders log in with their mobile number and see only their orders: Navigate, Call, Picked up, Delivered. Add riders in the Riders tab.
 
+- Combos are products with a single pack (`family-weekend-combo`, `protein-lover-combo`, `weekend-feast-combo`) in `PRODUCTS`; their cards are in the Combos block of `index.html`.
+- Offers: `OFFERS` in `api/_lib.js`: ₹30 off a customer's first 5 paid orders (counted by mobile number) when items are ₹299+; free delivery from ₹399 (`deliveryFee` is 0, so delivery is always free). Checkout asks the server for the price (`/api/create-order` with `preview: true`) and the server applies the same rules when creating the order. Each order stores `subtotal`, `discount`, `delivery_fee` and `amount` (charged).
 - Prices and pack sizes: `PRODUCTS` in `api/_lib.js` (keep in sync with the cards and `data-packs` in `index.html`).
 - Delivery area: a circle around the kitchen. Set `KITCHEN_LAT`, `KITCHEN_LNG` (and optionally `DELIVERY_RADIUS_KM`, default 3) in `.env` / Vercel. Checkout shows the circle and refuses pins outside it; the server checks again. Without them there is no limit.
 - Order status: pending → paid → out_for_delivery → delivered (or cancelled). Refunds are done in the Cashfree dashboard.

@@ -43,7 +43,7 @@ function render(o) {
     <dl class="t__rows">
       <div><dt>Delivery slot</dt><dd>${esc(slotText(o))}</dd></div>
       <div><dt>Items</dt><dd>${o.items.map((i) => `${esc(i.name)} · ${esc(i.pack)} × ${i.qty}`).join('<br>')}</dd></div>
-      <div><dt>Paid</dt><dd>₹${Number(o.amount).toLocaleString('en-IN')}</dd></div>
+      <div><dt>Paid</dt><dd>₹${Number(o.amount).toLocaleString('en-IN')}${o.discount ? ` (₹${o.discount} first-order discount)` : ''} · ${o.delivery_fee ? `incl. ₹${o.delivery_fee} delivery` : 'free delivery'}</dd></div>
       <div><dt>Delivering to</dt><dd>${esc(o.customer_name)}, ${esc(o.street)}, ${esc(o.pincode)}</dd></div>
     </dl>`;
   document.title = `${head} · Carne & Gusto`;
