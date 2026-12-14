@@ -212,6 +212,16 @@ input:focus,select:focus{outline:0;border-color:var(--gold-2);box-shadow:0 0 0 3
 .badge--trip-on_route{background:#dbe9ff;color:#1d4c9c}
 .badge--trip-done{background:#dcefe2;color:var(--green-3)}
 
+.areabox{margin-bottom:1rem}
+.areabox summary{cursor:pointer}
+.areabox__body{display:grid;gap:.6rem;margin-top:.8rem}
+.areabox__r{grid-auto-flow:column;align-items:center;gap:.4rem;justify-content:start}
+.areabox__r input{width:5rem}
+.areabox__pos{margin:0;font-weight:600;color:var(--green-3);min-height:1.2em}
+#dMap.is-picking{cursor:crosshair;outline:3px solid var(--gold)}
+#dMap.is-picking .leaflet-interactive,#dMap.is-picking .leaflet-container{cursor:crosshair}
+.kitchen{font-size:22px;line-height:28px;text-align:center}
+
 /* rider: trips */
 .rtrip{display:grid;gap:.8rem}
 .rtrip.is-done{opacity:.7}

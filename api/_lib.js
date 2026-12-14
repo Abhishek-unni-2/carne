@@ -36,10 +36,15 @@ export function distanceKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
-export const inServiceArea = (lat, lng) =>
-  SERVICE_AREA.lat === null || distanceKm(SERVICE_AREA.lat, SERVICE_AREA.lng, lat, lng) <= SERVICE_AREA.radiusKm;
-export const publicArea = () =>
-  SERVICE_AREA.lat === null ? null : { lat: SERVICE_AREA.lat, lng: SERVICE_AREA.lng, radius_km: SERVICE_AREA.radiusKm };
+
+// The owner sets the kitchen pin and radius in /admin → Dispatch → Delivery area (settings table).
+// KITCHEN_LAT / KITCHEN_LNG are only the fallback. → { lat, lng, radius_km } or null (no limit).
+export async function serviceArea(sql) {
+  const [row] = await sql`select value from settings where key = 'service_area'`;
+  if (row?.value?.lat != null) return row.value;
+  return SERVICE_AREA.lat === null ? null : { lat: SERVICE_AREA.lat, lng: SERVICE_AREA.lng, radius_km: SERVICE_AREA.radiusKm };
+}
+export const inArea = (area, lat, lng) => !area || distanceKm(area.lat, area.lng, lat, lng) <= area.radius_km;
 
 /* ───────── errors & responses ───────── */
 // fail(400, 'message') → an error whose message is safe to show the customer.

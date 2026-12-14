@@ -70,6 +70,22 @@
       </div>
       <div class="slottabs" id="dSlots" role="tablist" aria-label="Slot"></div>
       <div class="slotbar card" id="dSlotBar"></div>
+      <details class="card areabox" id="areaBox">
+        <summary><b>Delivery area</b> <span class="muted" id="areaSummary"></span></summary>
+        <div class="areabox__body">
+          <p class="muted">Customers can only order inside this circle. Stand at the unit and tap “Use my current location”, or tap “Pick on map” and then the unit’s spot on the map below.</p>
+          <div class="actions">
+            <button type="button" class="btn btn--ghost" id="areaHere">Use my current location</button>
+            <button type="button" class="btn btn--ghost" id="areaPick">Pick on map</button>
+            <label class="areabox__r">Radius <input type="number" id="areaRadius" min="0.5" max="30" step="0.5" value="3" inputmode="decimal"> km</label>
+          </div>
+          <p class="areabox__pos" id="areaPos"></p>
+          <div class="actions">
+            <button type="button" class="btn" id="areaSave" disabled>Save delivery area</button>
+            <button type="button" class="link danger" id="areaClear">Remove limit</button>
+          </div>
+        </div>
+      </details>
       <div class="board">
         <div class="board__map"><div id="dMap"></div><p class="muted board__legend">Tap gold pins to pick orders for a trip, in the order the rider should go.</p></div>
         <div class="board__side">

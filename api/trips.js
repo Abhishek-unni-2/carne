@@ -9,7 +9,7 @@
 //         remove { order_id }               owner, planned trips
 //         move { order_id, dir: -1 | 1 }    owner, planned trips: reorder stops
 //         delete                            owner, planned trips: releases its orders
-import { route, fail, send, readJson, query, publicArea } from './_lib.js';
+import { route, fail, send, readJson, query, serviceArea } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { SLOTS, SLOT_IDS, capacities, bookedCounts, istDate, addDays, closesAt } from './_slots.js';
@@ -70,7 +70,7 @@ export default route({
     const p = query(req);
     const date = isDate(p.get('date')) ? p.get('date') : istDate();
     const slot = SLOT_IDS.includes(p.get('slot')) ? p.get('slot') : SLOT_IDS[0];
-    const [orders, trips, riders, { caps, overridden }, counts] = await Promise.all([
+    const [orders, trips, riders, { caps, overridden }, counts, area] = await Promise.all([
       sql.query(`select ${ORDER_COLS} from orders o where o.slot_date = $1::date and o.slot = $2
                  and o.status in ('paid','out_for_delivery','delivered') order by o.pincode, o.street`, [date, slot]),
       sql.query(`select ${TRIP_COLS} from trips t left join riders r on r.id = t.rider_id
@@ -78,13 +78,14 @@ export default route({
       sql`select id, name, phone from riders where active order by name`,
       capacities(sql, [date]),
       bookedCounts(sql, [date]),
+      serviceArea(sql),
     ]);
     const slots = SLOTS.map((x) => {
       const k = `${date}|${x.id}`;
       const c = counts[k] || { paid: 0, held: 0 };
       return { id: x.id, label: x.label, capacity: caps[k], custom: overridden.has(k), booked: c.paid, held: c.held, closes_at: closesAt(date, x.id) };
     });
-    send(res, 200, { date, slot, orders, trips, riders, slots, area: publicArea(), today: istDate(), max_date: addDays(istDate(), 2) });
+    send(res, 200, { date, slot, orders, trips, riders, slots, area, today: istDate(), max_date: addDays(istDate(), 2) });
   },
 
   async POST(req, res) {

@@ -5,7 +5,7 @@
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
-import { PRODUCTS, MAX_QTY, SERVICE_AREA, inServiceArea, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { PRODUCTS, MAX_QTY, serviceArea, inArea, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
 import { quote } from './_orders.js';
 import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
@@ -49,8 +49,9 @@ export default route({
     const lng = Number(b.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw fail(400, 'Please set your delivery location on the map.');
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw fail(400, 'Please set your delivery location on the map.');
-    if (!inServiceArea(lat, lng)) {
-      throw fail(400, `Sorry, we don't deliver to this location yet. We currently deliver within ${SERVICE_AREA.radiusKm} km of our kitchen.`);
+    const area = await serviceArea(await db());
+    if (!inArea(area, lat, lng)) {
+      throw fail(400, `Sorry, we don't deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen.`);
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
 

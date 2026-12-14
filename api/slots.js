@@ -2,7 +2,8 @@
 //   GET              → { area: { lat, lng, radius_km } | null, days: [{ date, slots: [{ id, label, state: open|full|closed|past, left }] }] }  (public, for checkout)
 //   PATCH (owner)    { defaults: { morning, midday, evening } }       → default limit per slot
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
-import { route, fail, send, readJson, publicArea } from './_lib.js';
+//                    { area: { lat, lng, radius_km } | null }          → delivery circle around the kitchen (null = no limit)
+import { route, fail, send, readJson, serviceArea } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { SLOT_IDS, availability } from './_slots.js';
@@ -15,13 +16,30 @@ const limit = (v) => {
 
 export default route({
   async GET(req, res) {
-    send(res, 200, { area: publicArea(), days: await availability(await db()) });
+    const sql = await db();
+    const [area, days] = await Promise.all([serviceArea(sql), availability(sql)]);
+    send(res, 200, { area, days });
   },
 
   async PATCH(req, res) {
     const sql = await db();
     await requireSession(req, sql, ['owner']);
     const b = await readJson(req);
+    if (b.area !== undefined) {
+      if (b.area === null) {
+        await sql`delete from settings where key = 'service_area'`;
+        return send(res, 200, { ok: true });
+      }
+      const lat = Number(b.area.lat);
+      const lng = Number(b.area.lng);
+      const r = Number(b.area.radius_km);
+      if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) throw fail(400, 'Set the kitchen location on the map.');
+      if (!(r >= 0.5 && r <= 30)) throw fail(400, 'Radius must be between 0.5 and 30 km.');
+      const value = { lat: +lat.toFixed(6), lng: +lng.toFixed(6), radius_km: Math.round(r * 10) / 10 };
+      await sql`insert into settings (key, value) values ('service_area', ${JSON.stringify(value)}::jsonb)
+                on conflict (key) do update set value = excluded.value`;
+      return send(res, 200, { ok: true, area: value });
+    }
     if (b.defaults) {
       const value = Object.fromEntries(SLOT_IDS.map((id) => [id, limit(b.defaults[id])]));
       await sql`insert into settings (key, value) values ('slot_capacity', ${JSON.stringify(value)}::jsonb)

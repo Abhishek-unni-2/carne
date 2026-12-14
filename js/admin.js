@@ -406,6 +406,74 @@ async function update(id, body, okMsg) {
 const board = { date: null, slot: null, data: null, picked: [] };
 let boardMap;
 let boardLayer;
+let areaLayer;
+// Delivery-area editing: draft = { lat, lng } chosen but not saved yet
+const areaEdit = { draft: null, picking: false };
+
+function drawAreaLayer() {
+  if (!areaLayer) return;
+  areaLayer.clearLayers();
+  const saved = board.data?.area;
+  const center = areaEdit.draft || saved;
+  if (!center) return;
+  const radius = (areaEdit.draft ? Number($('#areaRadius').value) || 3 : saved.radius_km) * 1000;
+  L().circle([center.lat, center.lng], {
+    radius, color: areaEdit.draft ? '#16351f' : '#c7a35f', weight: 2, dashArray: '6 6', fillOpacity: 0.06, interactive: false,
+  }).addTo(areaLayer);
+  L().marker([center.lat, center.lng], { icon: L().divIcon({ className: 'kitchen', html: '🏠', iconSize: [28, 28] }), interactive: false }).addTo(areaLayer);
+}
+
+function renderAreaBox() {
+  const a = board.data?.area;
+  $('#areaSummary').textContent = a ? `· ${a.radius_km} km around the unit` : '· not set: orders accepted from anywhere';
+  if (!areaEdit.draft) $('#areaRadius').value = a?.radius_km ?? 3;
+  const c = areaEdit.draft || a;
+  $('#areaPos').textContent = areaEdit.picking ? 'Tap the unit’s spot on the map…'
+    : c ? `${areaEdit.draft ? 'New unit location' : 'Unit location'}: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}` : '';
+  $('#areaSave').disabled = !(areaEdit.draft || (a && Number($('#areaRadius').value) !== a.radius_km));
+  $('#areaClear').hidden = !a;
+  $('#areaPick').textContent = areaEdit.picking ? 'Cancel picking' : 'Pick on map';
+}
+
+function setAreaDraft(lat, lng) {
+  areaEdit.draft = { lat, lng };
+  areaEdit.picking = false;
+  $('#dMap').classList.remove('is-picking');
+  drawAreaLayer();
+  boardMap.setView([lat, lng], 13);
+  renderAreaBox();
+}
+
+$('#areaHere').addEventListener('click', () => {
+  if (!navigator.geolocation) { say('This browser can’t share location. Use “Pick on map”.'); return; }
+  say('Finding your location…');
+  navigator.geolocation.getCurrentPosition(
+    (p) => { setAreaDraft(p.coords.latitude, p.coords.longitude); say(`Location found (±${Math.round(p.coords.accuracy)} m). Check the 🏠 and save.`); },
+    () => say('Couldn’t get your location. Allow location access, or use “Pick on map”.'),
+    { enableHighAccuracy: true, timeout: 15000 },
+  );
+});
+$('#areaPick').addEventListener('click', () => {
+  areaEdit.picking = !areaEdit.picking;
+  $('#dMap').classList.toggle('is-picking', areaEdit.picking);
+  if (areaEdit.picking) $('#dMap').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  renderAreaBox();
+});
+$('#areaRadius').addEventListener('input', () => { drawAreaLayer(); renderAreaBox(); });
+$('#areaSave').addEventListener('click', async () => {
+  const c = areaEdit.draft || board.data.area;
+  try {
+    await api('/api/slots', { method: 'PATCH', body: { area: { lat: c.lat, lng: c.lng, radius_km: Number($('#areaRadius').value) } } });
+    areaEdit.draft = null;
+    say('Delivery area saved. Checkout now only accepts addresses inside it.');
+    loadBoard();
+  } catch (err) { say(err.message); }
+});
+$('#areaClear').addEventListener('click', async () => {
+  if (!confirm('Remove the delivery limit? Customers anywhere could then place orders.')) return;
+  try { await api('/api/slots', { method: 'PATCH', body: { area: null } }); areaEdit.draft = null; say('Limit removed'); loadBoard(); }
+  catch (err) { say(err.message); }
+});
 
 $('#dDate').addEventListener('change', (e) => { if (e.target.value) { board.date = e.target.value; board.picked = []; loadBoard({ fit: true }); } });
 
@@ -441,6 +509,7 @@ function renderBoard(fit) {
   $$('[data-bslot]').forEach((b) => b.addEventListener('click', () => { board.slot = b.dataset.bslot; board.picked = []; loadBoard({ fit: true }); }));
 
   renderSlotBar();
+  renderAreaBox();
   renderPool();
   renderTrips();
   renderBoardMap(fit);
@@ -598,12 +667,11 @@ function renderBoardMap(fit) {
   if (!boardMap) {
     boardMap = L().map('dMap', { scrollWheelZoom: true }).setView(d.area ? [d.area.lat, d.area.lng] : [12.905, 77.665], 13);
     tiles(boardMap);
-    if (d.area) {
-      L().circle([d.area.lat, d.area.lng], { radius: d.area.radius_km * 1000, color: '#c7a35f', weight: 2, dashArray: '6 6', fillOpacity: 0.05, interactive: false }).addTo(boardMap);
-      L().marker([d.area.lat, d.area.lng], { icon: L().divIcon({ className: 'kitchen', html: '🏠', iconSize: [28, 28] }), interactive: false }).addTo(boardMap);
-    }
+    areaLayer = L().layerGroup().addTo(boardMap);
     boardLayer = L().layerGroup().addTo(boardMap);
+    boardMap.on('click', (e) => { if (areaEdit.picking) setAreaDraft(e.latlng.lat, e.latlng.lng); });
   }
+  drawAreaLayer();
   requestAnimationFrame(() => boardMap.invalidateSize());
   boardLayer.clearLayers();
   const tripIndex = Object.fromEntries(d.trips.map((t, i) => [t.id, i]));
