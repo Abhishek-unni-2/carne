@@ -85,6 +85,21 @@ async function migrate(sql) {
       capacity  integer not null,
       primary key (slot_date, slot)
     )`,
+    // Delivery hubs: zone is a GeoJSON MultiPolygon ([lng, lat] order), bbox [minLng, minLat, maxLng, maxLat].
+    sql`create table if not exists hubs (
+      id          serial primary key,
+      name        text not null,
+      city        text not null default '',
+      city_id     text not null default '',
+      state       text not null default '',
+      kml_id      text not null,
+      zone        jsonb not null,
+      bbox        jsonb,
+      active      boolean not null default true,
+      created_at  timestamptz not null default now(),
+      updated_at  timestamptz not null default now()
+    )`,
+    sql`alter table orders add column if not exists hub_id integer references hubs(id) on delete set null`,
     sql`create table if not exists login_attempts (
       key       text primary key,
       fails     integer not null default 0,

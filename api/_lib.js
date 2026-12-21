@@ -78,21 +78,23 @@ export function send(res, status, data) {
 export const query = (req) => new URL(req.url, 'http://x').searchParams;
 
 // Vercel parses JSON into req.body; the local dev server hands over the raw stream.
-export async function readJson(req) {
+export async function readJson(req, max = 1e5) {
   if (req.body && typeof req.body === 'object') return req.body;
+  let raw;
   try {
-    if (typeof req.body === 'string') return JSON.parse(req.body || '{}');
-    return JSON.parse((await readRaw(req)) || '{}');
-  } catch {
+    raw = typeof req.body === 'string' ? req.body : await readRaw(req, max);
+    return JSON.parse(raw || '{}');
+  } catch (err) {
+    if (err.public) throw err;
     throw fail(400, 'Invalid request body.');
   }
 }
 
-export async function readRaw(req) {
+export async function readRaw(req, max = 1e5) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 1e5) throw fail(413, 'Request too large.');
+    if (raw.length > max) throw fail(413, 'Request too large.');
   }
   return raw;
 }

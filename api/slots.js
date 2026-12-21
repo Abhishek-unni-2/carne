@@ -1,11 +1,12 @@
 // /api/slots
-//   GET              → { area: { lat, lng, radius_km } | null, days: [{ date, slots: [{ id, label, state: open|full|closed|past, left }] }] }  (public, for checkout)
+//   GET              → { area: { lat, lng, radius_km } | null, zones: [{ id, name, zone }], days: [{ date, slots: [{ id, label, state: open|full|closed|past, left }] }] }  (public, for checkout)
 //   PATCH (owner)    { defaults: { morning, midday, evening } }       → default limit per slot
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
 //                    { area: { lat, lng, radius_km } | null }          → delivery circle around the kitchen (null = no limit)
 import { route, fail, send, readJson, serviceArea } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
+import { activeHubs } from './_zones.js';
 import { SLOT_IDS, availability } from './_slots.js';
 
 const limit = (v) => {
@@ -17,8 +18,10 @@ const limit = (v) => {
 export default route({
   async GET(req, res) {
     const sql = await db();
-    const [area, days] = await Promise.all([serviceArea(sql), availability(sql)]);
-    send(res, 200, { area, days });
+    // Active hub zones replace the kitchen circle; checkout draws whichever applies.
+    const [area, days, hubs] = await Promise.all([serviceArea(sql), availability(sql), activeHubs(sql)]);
+    const zones = hubs.map((h) => ({ id: h.id, name: h.name, zone: h.zone }));
+    send(res, 200, { area: zones.length ? null : area, zones, days });
   },
 
   async PATCH(req, res) {

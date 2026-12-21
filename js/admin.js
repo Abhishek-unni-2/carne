@@ -153,7 +153,7 @@ $('#logout').addEventListener('click', async () => {
 function openTab(tab) {
   $$('#tabs [data-tab]').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   if (tab === 'orders') { showOnly('ownerOrders'); loadOrders(); }
-  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); }
+  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); loadHubs(); }
   else { showOnly('ownerRiders'); loadRiders(); }
 }
 $$('#tabs [data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
@@ -425,7 +425,8 @@ function drawAreaLayer() {
 
 function renderAreaBox() {
   const a = board.data?.area;
-  $('#areaSummary').textContent = a ? `· ${a.radius_km} km around the unit` : '· not set: orders accepted from anywhere';
+  $('#areaSummary').textContent = hubs.list.some((h) => h.active) ? '· not used while delivery zones are on'
+    : a ? `· ${a.radius_km} km around the unit` : '· not set: orders accepted from anywhere';
   if (!areaEdit.draft) $('#areaRadius').value = a?.radius_km ?? 3;
   const c = areaEdit.draft || a;
   $('#areaPos').textContent = areaEdit.picking ? 'Tap the unit’s spot on the map…'
@@ -475,7 +476,97 @@ $('#areaClear').addEventListener('click', async () => {
   catch (err) { say(err.message); }
 });
 
-$('#dDate').addEventListener('change', (e) => { if (e.target.value) { board.date = e.target.value; board.picked = []; loadBoard({ fit: true }); } });
+/* ── delivery zones: hubs with uploaded polygons (GeoJSON / KML) ── */
+const hubs = { list: [], layer: null };
+const HUB_COLORS = ['#2f6b45', '#2563eb', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
+const hubColor = (id) => HUB_COLORS[id % HUB_COLORS.length];
+
+async function zoneText(file) {
+  if (!file) throw new Error('Choose the zone file (.kml or .geojson).');
+  if (file.size > 2.5e6) throw new Error('That file is over 2.5 MB. Simplify the zone and export it again.');
+  return file.text();
+}
+
+async function loadHubs() {
+  try { hubs.list = (await api('/api/hubs')).hubs; renderHubs(); }
+  catch (err) { say(err.message); }
+}
+
+function renderHubs() {
+  const on = hubs.list.filter((h) => h.active).length;
+  $('#hubSummary').textContent = hubs.list.length ? `· ${on} of ${hubs.list.length} on` : '· none yet: the circle below is used';
+  $('#hubList').innerHTML = hubs.list.length ? hubs.list.map((h) => `
+    <div class="hub${h.active ? '' : ' is-off'}" data-hub="${h.id}">
+      <span class="hub__swatch" style="background:${hubColor(h.id)}"></span>
+      <div class="hub__info">
+        <b>${esc(h.name)}</b>
+        <small class="muted">${esc([h.city, h.state].filter(Boolean).join(', '))} · ${h.zone.coordinates.length} polygon${h.zone.coordinates.length === 1 ? '' : 's'} · updated ${when(h.updated_at)}</small>
+      </div>
+      <label class="hub__on"><input type="checkbox" data-hub-on ${h.active ? 'checked' : ''}> On</label>
+      <button type="button" class="link" data-hub-fit>Show</button>
+      <label class="link hub__file">Replace zone<input type="file" data-hub-file accept=".kml,.geojson,.json" hidden></label>
+      <button type="button" class="link danger" data-hub-del>Delete</button>
+    </div>`).join('') : '<p class="muted">No hubs yet.</p>';
+
+  $$('[data-hub]', $('#hubList')).forEach((row) => {
+    const h = hubs.list.find((x) => x.id === Number(row.dataset.hub));
+    const patch = async (body, msg) => {
+      try { await api('/api/hubs', { method: 'PATCH', body: { id: h.id, ...body } }); say(msg); loadHubs(); }
+      catch (err) { say(err.message); loadHubs(); }
+    };
+    $('[data-hub-on]', row).addEventListener('change', (e) => patch({ active: e.target.checked },
+      e.target.checked ? `${h.name} is on: it now takes orders inside its zone.` : `${h.name} is off: its zone no longer takes orders.`));
+    $('[data-hub-file]', row).addEventListener('change', async (e) => {
+      try { patch({ zone: await zoneText(e.target.files[0]) }, `${h.name}: zone replaced.`); } catch (err) { say(err.message); }
+    });
+    $('[data-hub-fit]', row).addEventListener('click', () => {
+      if (!boardMap) return;
+      const [w, s, e, n] = h.bbox;
+      boardMap.fitBounds([[s, w], [n, e]], { padding: [20, 20] });
+      $('#dMap').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    });
+    $('[data-hub-del]', row).addEventListener('click', async () => {
+      if (!confirm(`Delete ${h.name} and its zone? Customers there can no longer order unless another zone covers them.`)) return;
+      try { await api(`/api/hubs?id=${h.id}`, { method: 'DELETE' }); say(`${h.name} deleted`); loadHubs(); }
+      catch (err) { say(err.message); }
+    });
+  });
+  drawHubs();
+  if (board.data) renderAreaBox();
+}
+
+function drawHubs() {
+  if (!boardMap) return;
+  hubs.layer ??= L().layerGroup().addTo(boardMap);
+  hubs.layer.clearLayers();
+  for (const h of hubs.list) {
+    L().geoJSON(h.zone, {
+      interactive: false,
+      style: { color: hubColor(h.id), weight: 2, opacity: h.active ? 0.9 : 0.35, fillOpacity: h.active ? 0.07 : 0, dashArray: h.active ? null : '4 6' },
+    }).addTo(hubs.layer);
+  }
+}
+
+$('#hubForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target;
+  const btn = $('button[type=submit]', f);
+  $('#hubErr').textContent = '';
+  btn.disabled = true;
+  try {
+    const zone = await zoneText(f.file.files[0]);
+    const { hub } = await api('/api/hubs', { method: 'POST', body: { name: f.name.value, city: f.city.value, state: f.state.value, zone } });
+    f.name.value = '';
+    f.file.value = '';
+    say(`${hub.name} added. It takes orders inside its zone from now on.`);
+    await loadHubs();
+    $('[data-hub-fit]', $(`[data-hub="${hub.id}"]`))?.click();
+  } catch (err) {
+    $('#hubErr').textContent = err.message;
+  } finally { btn.disabled = false; }
+});
+
+$('#dDate').addEventListener('change',(e) => { if (e.target.value) { board.date = e.target.value; board.picked = []; loadBoard({ fit: true }); } });
 
 async function loadBoard({ fit = false, quiet = false } = {}) {
   const qs = new URLSearchParams({ ...(board.date && { date: board.date }), ...(board.slot && { slot: board.slot }) });
@@ -672,6 +763,7 @@ function renderBoardMap(fit) {
     boardMap.on('click', (e) => { if (areaEdit.picking) setAreaDraft(e.latlng.lat, e.latlng.lng); });
   }
   drawAreaLayer();
+  drawHubs();
   requestAnimationFrame(() => boardMap.invalidateSize());
   boardLayer.clearLayers();
   const tripIndex = Object.fromEntries(d.trips.map((t, i) => [t.id, i]));

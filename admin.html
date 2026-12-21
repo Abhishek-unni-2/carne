@@ -70,6 +70,24 @@
       </div>
       <div class="slottabs" id="dSlots" role="tablist" aria-label="Slot"></div>
       <div class="slotbar card" id="dSlotBar"></div>
+      <details class="card areabox" id="hubBox">
+        <summary><b>Delivery zones</b> <span class="muted" id="hubSummary"></span></summary>
+        <div class="areabox__body">
+          <p class="muted">Each hub delivers inside its own zone. Draw the zone as a polygon (for example in Google My Maps or geojson.io), export it as <b>KML</b> or <b>GeoJSON</b> and upload it here. While at least one hub is on, zones replace the circle in “Delivery area” below.</p>
+          <div id="hubList"></div>
+          <form class="hubform" id="hubForm" novalidate>
+            <h3>Add a hub</h3>
+            <div class="hubform__row">
+              <label>Hub name <input name="name" required maxlength="60" placeholder="e.g. HSR kitchen"></label>
+              <label>City <input name="city" required maxlength="60" value="Bengaluru"></label>
+              <label>State <input name="state" maxlength="60" value="Karnataka"></label>
+            </div>
+            <label>Zone file (.kml or .geojson) <input name="file" type="file" accept=".kml,.geojson,.json,application/vnd.google-earth.kml+xml,application/geo+json,application/json" required></label>
+            <div class="actions"><button class="btn" type="submit">Add hub</button></div>
+            <p class="error" id="hubErr" role="alert"></p>
+          </form>
+        </div>
+      </details>
       <details class="card areabox" id="areaBox">
         <summary><b>Delivery area</b> <span class="muted" id="areaSummary"></span></summary>
         <div class="areabox__body">

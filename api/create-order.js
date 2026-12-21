@@ -5,9 +5,10 @@
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
-import { PRODUCTS, MAX_QTY, serviceArea, inArea, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { PRODUCTS, MAX_QTY, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
 import { quote } from './_orders.js';
+import { locate } from './_zones.js';
 import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L: easy to read out on a phone call
@@ -49,9 +50,12 @@ export default route({
     const lng = Number(b.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw fail(400, 'Please set your delivery location on the map.');
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180) throw fail(400, 'Please set your delivery location on the map.');
-    const area = await serviceArea(await db());
-    if (!inArea(area, lat, lng)) {
-      throw fail(400, `Sorry, we don't deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen.`);
+    // The server decides the hub from the pin; the browser's own idea of its hub is never trusted.
+    const where = await locate(await db(), lat, lng);
+    if (!where.serviceable) {
+      throw fail(400, where.mode === 'circle'
+        ? `Sorry, we don't deliver to this location yet. We currently deliver within ${where.area.radius_km} km of our kitchen.`
+        : "Sorry, we don't deliver to this location yet. Move the pin inside the shaded delivery zone.");
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
 
@@ -74,10 +78,10 @@ export default route({
     // Count and insert in one statement, so two customers can't both take the last place.
     const inserted = await sql`
       insert into orders (id, customer_name, phone, house, street, landmark, pincode, lat, lng, loc_accuracy,
-                          delivery_note, items, amount, slot_date, slot, track_token, subtotal, discount, delivery_fee)
+                          delivery_note, items, amount, slot_date, slot, track_token, subtotal, discount, delivery_fee, hub_id)
       select ${id}, ${name}, ${phone}, ${house}, ${street}, ${landmark}, ${pincode}, ${lat}::float8, ${lng}::float8,
              ${accuracy}::real, ${note}, ${JSON.stringify(items)}::jsonb, ${amount}::int, ${slotDate}::date, ${slot}, ${track},
-             ${subtotal}::int, ${price.discount}::int, ${price.delivery_fee}::int
+             ${subtotal}::int, ${price.discount}::int, ${price.delivery_fee}::int, ${where.hub?.id ?? null}::int
       where (select count(*) from orders
              where slot_date = ${slotDate}::date and slot = ${slot}
                and (status in ('paid','out_for_delivery','delivered')
@@ -96,7 +100,7 @@ export default route({
           customer_details: { customer_id: `c_${phone}`, customer_phone: phone, customer_name: name },
           order_meta: {
             // Used when a payment method has to leave the page (some UPI apps, bank 3-D Secure).
-            return_url: `${origin(req)}/?cf_order={order_id}#range`,
+            return_url: `${origin(req)}/?cf_order={order_id}#shop`,
             notify_url: `${origin(req)}/api/cashfree-webhook`,
           },
           order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''} · ${slotDate} ${slotLabel(slot)}`,
