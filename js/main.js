@@ -16,7 +16,7 @@ function say(msg) {
   toastTimer = setTimeout(() => toast.classList.remove('is-on'), 3200);
 }
 
-initLocation({ say });
+initLocation({ say, offer: loadOffer() });
 
 $$('[data-contact="email"]').forEach((el) => {
   if (CONFIG.email) el.innerHTML = `<a href="mailto:${CONFIG.email}">${CONFIG.email}</a>`; else el.classList.add('is-pending');
@@ -218,15 +218,18 @@ function inRing(ring, x, y) {
   return inside;
 }
 const inZone = (zone, p) => zone.coordinates.some(([outer, ...holes]) => inRing(outer, p.lng, p.lat) && !holes.some((h) => inRing(h, p.lng, p.lat)));
+let areaKnown = false;                // true once /api/slots has said where we deliver
 const outsideArea = (p) => {
-  if (!p) return false;
+  if (!p || !areaKnown) return false;
   if (zones.length) return !zones.some((z) => inZone(z.zone, p));
-  return Boolean(area && distanceKm(area.lat, area.lng, p.lat, p.lng) > area.radius_km);
+  if (!area) return true;
+  return distanceKm(area.lat, area.lng, p.lat, p.lng) > area.radius_km;
 };
 const AREAS = 'HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura';
 const OUTSIDE_MSG = () => (zones.length
-  ? `Sorry, we don’t deliver to this location yet. Move the pin inside the shaded zone. We deliver in ${AREAS}.`
-  : `Sorry, we don’t deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen: ${AREAS}.`);
+  ? `Sorry, we don’t deliver to this location. Move the pin inside the shaded zone. We deliver in ${AREAS}.`
+  : area ? `Sorry, we don’t deliver to this location. We deliver within ${area.radius_km} km of our Haralur unit: ${AREAS}.`
+    : 'Sorry, we don’t deliver to this location.');
 
 // Shade the delivery circle on the checkout map once both the map and the area are known.
 function drawArea() {
@@ -386,14 +389,18 @@ function renderSum() {
   const fee = q ? q.delivery_fee : 0;
   $('#buySum').innerHTML = `
     <div><dt>Items</dt><dd>${rupees(subtotal)}</dd></div>
+    ${q?.gift ? `<div class="buy__save buy__gift"><dt>${q.gift.name} ${q.gift.pack} · first-order gift</dt><dd>Free</dd></div>` : ''}
     ${discount ? `<div class="buy__save"><dt>First-order discount</dt><dd>−${rupees(discount)}</dd></div>` : ''}
     <div><dt>Delivery</dt><dd>${fee ? rupees(fee) : 'Free'}</dd></div>`;
   $('#buyTotal').textContent = rupees(subtotal - discount + fee);
   const o = q?.offer;
+  const g = q?.gift_offer || (priced?.gift_offer ?? null);
   let hint = '';
-  if (!o) hint = 'New here? Enter your mobile number: ₹30 off your first 5 orders of ₹299 or more.';
+  if (!o) hint = g ? `New here? Enter your mobile number: a free ${g.pack} ${g.name} with your first order above ₹${g.min_subtotal}, plus ₹30 off your first 5 orders.`
+    : 'New here? Enter your mobile number: ₹30 off your first 5 orders of ₹299 or more.';
+  else if (g?.first_order && !q.gift) hint = `Add ${rupees(g.min_subtotal - subtotal)} more to get a free ${g.pack} ${g.name} with your first order.`;
   else if (o.eligible && !discount) hint = `Add ${rupees(o.min_subtotal - subtotal)} more to get ₹${o.amount} off (first-orders offer, ${o.orders_left} left).`;
-  else if (o.eligible && discount) hint = `₹${o.amount} off applied: ${o.orders_left === 1 ? 'this is your last discounted order' : `${o.orders_left - 1} more discounted orders after this one`}.`;
+  else if (o.eligible && discount) hint = `${q.gift ? `Free ${q.gift.pack} ${q.gift.name} added. ` : ''}₹${o.amount} off applied: ${o.orders_left === 1 ? 'this is your last discounted order' : `${o.orders_left - 1} more discounted orders after this one`}.`;
   $('#buyOffer').textContent = hint;
 }
 
@@ -430,6 +437,13 @@ const dayName = (date, i) => {
 };
 const dayShort = (date) => new Date(`${date}T12:00:00+05:30`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 const SLOT_NOTE = { full: 'Full', closed: 'Closed', past: 'Booking closed' };
+const istTime = (iso) => new Date(iso).toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).replace(':00', '').replace(/\s?(am|pm)/i, (m) => ` ${m.trim().toUpperCase()}`);
+const istDay = (iso) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+function closesNote(x, date) {
+  if (!x.closes_at) return 'Available';
+  const t = istTime(x.closes_at);
+  return istDay(x.closes_at) === date ? `Order by ${t}` : `Order by ${t} the day before`;
+}
 
 function slotText(date, slotId) {
   const i = slotDays.findIndex((d) => d.date === date);
@@ -437,30 +451,27 @@ function slotText(date, slotId) {
   return s ? `${dayName(date, i)}${i < 2 ? `, ${dayShort(date)}` : ''} · ${s.label}` : '';
 }
 
+// One row per day, each with all of its time slots, so a slot is picked in a single tap.
 function renderSlots() {
-  const days = $('#buyDays');
-  const slots = $('#buySlots');
-  if (!slotDays.length) { days.innerHTML = '<p class="buy__hint">Loading slots…</p>'; slots.innerHTML = ''; return; }
-  const day = slotDays.find((d) => d.date === pick.date) || slotDays[0];
-  days.innerHTML = slotDays.map((d, i) => {
+  const box = $('#buySlots');
+  if (!slotDays.length) {
+    box.innerHTML = '<div class="slotday slotday--skel" aria-hidden="true"><i></i><span></span><span></span><span></span></div>'.repeat(2);
+    return;
+  }
+  box.innerHTML = slotDays.map((d, i) => {
     const open = d.slots.some((x) => x.state === 'open');
-    return `<button type="button" role="radio" class="chip-day" data-day="${d.date}" aria-checked="${d.date === day.date}" ${open ? '' : 'disabled'}>
-      <b>${dayName(d.date, i)}</b><small>${open ? dayShort(d.date) : 'No slots'}</small></button>`;
+    return `<div class="slotday${open ? '' : ' is-off'}">
+      <p class="slotday__name"><b>${dayName(d.date, i)}</b>${i < 2 ? `<small>${dayShort(d.date)}</small>` : ''}</p>
+      <div class="slotday__slots">${d.slots.map((x) => {
+        const sel = pick.date === d.date && pick.slot === x.id;
+        const note = x.state === 'open' ? (x.left <= 5 ? `Only ${x.left} left` : closesNote(x, d.date)) : SLOT_NOTE[x.state];
+        return `<button type="button" role="radio" class="chip-slot" data-day="${d.date}" data-slot="${x.id}" aria-checked="${sel}" aria-label="${dayName(d.date, i)} ${x.label}, ${note}" ${x.state === 'open' ? '' : 'disabled'}>
+          <b>${x.label}</b><small>${note}</small></button>`;
+      }).join('')}</div>
+    </div>`;
   }).join('');
-  slots.innerHTML = day.slots.map((x) => {
-    const sel = pick.date === day.date && pick.slot === x.id;
-    const note = x.state === 'open' ? (x.left <= 5 ? `Only ${x.left} left` : 'Available') : SLOT_NOTE[x.state];
-    return `<button type="button" role="radio" class="chip-slot" data-slot="${x.id}" aria-checked="${sel}" ${x.state === 'open' ? '' : 'disabled'}>
-      <b>${x.label}</b><small>${note}</small></button>`;
-  }).join('');
-  $$('[data-day]', days).forEach((b) => b.addEventListener('click', () => {
-    pick = { date: b.dataset.day, slot: null };
-    const first = slotDays.find((d) => d.date === pick.date).slots.find((x) => x.state === 'open');
-    if (first) pick.slot = first.id;
-    renderSlots();
-  }));
-  $$('[data-slot]', slots).forEach((b) => b.addEventListener('click', () => {
-    pick = { date: day.date, slot: b.dataset.slot };
+  $$('[data-slot]', box).forEach((b) => b.addEventListener('click', () => {
+    pick = { date: b.dataset.day, slot: b.dataset.slot };
     showErr('slot', '');
     renderSlots();
   }));
@@ -473,6 +484,7 @@ async function loadSlots() {
     slotDays = data.days || [];
     area = data.area || null;
     zones = data.zones || [];
+    areaKnown = r.ok;
     drawArea();
     if (pin) checkPin();
   } catch { slotDays = []; }
@@ -611,7 +623,7 @@ $$('[data-buy]').forEach((btn) => {
   });
 });
 
-// Back from a payment that left the page (return_url is /?cf_order=<id>#range)
+// Back from a payment that left the page (return_url is /?cf_order=<id>#shop)
 {
   const returned = new URLSearchParams(location.search).get('cf_order');
   if (returned) {
@@ -651,3 +663,17 @@ addEventListener('load', () => ScrollTrigger.refresh());
   addEventListener('keydown', (e) => e.key === 'Escape' && set(false));
   matchMedia('(min-width: 1061px)').addEventListener('change', (e) => e.matches && set(false));
 })();
+
+/* ───────── welcome offer: free pack on the first order ───────── */
+// No separate pop-up: when the owner has the offer on and this device hasn't ordered yet, the poster is
+// shown inside the "Where should we deliver?" picker. Resolves true when it should be shown.
+function loadOffer() {
+  return fetch('/api/offers', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((o) => {
+      if (!o?.first_order_gift?.active) return false;
+      $$('[data-gift]').forEach((el) => { el.hidden = false; });
+      try { return JSON.parse(localStorage.getItem('cg_orders') || '[]').length === 0; } catch { return true; }
+    })
+    .catch(() => false);
+}

@@ -70,6 +70,13 @@
       </div>
       <div class="slottabs" id="dSlots" role="tablist" aria-label="Slot"></div>
       <div class="slotbar card" id="dSlotBar"></div>
+      <div class="card offerbox">
+        <label class="offerbox__row">
+          <input type="checkbox" id="giftOn" disabled>
+          <span><b>Free 450 g Curry Cut on a customer’s first order above ₹299</b>
+            <small class="muted">While on, the site shows the welcome offer pop-up and adds the free pack to each new customer’s first order. Turn it off when the promotion ends. The ₹30 off first 5 orders is not affected.</small></span>
+        </label>
+      </div>
       <details class="card areabox" id="hubBox">
         <summary><b>Delivery zones</b> <span class="muted" id="hubSummary"></span></summary>
         <div class="areabox__body">
@@ -91,7 +98,7 @@
       <details class="card areabox" id="areaBox">
         <summary><b>Delivery area</b> <span class="muted" id="areaSummary"></span></summary>
         <div class="areabox__body">
-          <p class="muted">Customers can only order inside this circle. Stand at the unit and tap “Use my current location”, or tap “Pick on map” and then the unit’s spot on the map below.</p>
+          <p class="muted">Customers can only order inside this circle. <b>Until it is set, nobody can order.</b> Stand at the unit and tap “Use my current location”, or tap “Pick on map” and then the unit’s spot on the map below. Keep the radius at 3 km.</p>
           <div class="actions">
             <button type="button" class="btn btn--ghost" id="areaHere">Use my current location</button>
             <button type="button" class="btn btn--ghost" id="areaPick">Pick on map</button>
@@ -100,7 +107,6 @@
           <p class="areabox__pos" id="areaPos"></p>
           <div class="actions">
             <button type="button" class="btn" id="areaSave" disabled>Save delivery area</button>
-            <button type="button" class="link danger" id="areaClear">Remove limit</button>
           </div>
         </div>
       </details>

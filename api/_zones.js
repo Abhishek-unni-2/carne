@@ -1,7 +1,7 @@
 // Delivery zones: each hub (kitchen / dark store) covers one or more polygons, uploaded by the owner as
 // GeoJSON or KML in /admin → Dispatch → Delivery zones. A point is serviceable if an active hub's polygon
-// contains it. While no hub is active, the older kitchen circle (settings.service_area) is the fallback,
-// and with neither set, orders are accepted from anywhere (testing only).
+// contains it. While no hub is active, the kitchen circle (settings.service_area) is used. With neither set,
+// nobody is serviceable: an unset area must never mean "we deliver everywhere".
 import { createHash } from 'node:crypto';
 import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon';
 import { serviceArea, inArea, fail } from './_lib.js';
@@ -15,7 +15,7 @@ export async function activeHubs(sql) {
   return sql`select id, name, city, city_id, state, kml_id, zone, bbox from hubs where active order by id`;
 }
 
-// → { serviceable, hub: { id, name, city, city_id, state, kml_id } | null, mode: 'zones' | 'circle' | 'open', area }
+// → { serviceable, hub: { id, name, city, city_id, state, kml_id } | null, mode: 'zones' | 'circle' | 'unset', area }
 export async function locate(sql, lat, lng, hubs) {
   hubs ??= await activeHubs(sql);
   if (hubs.length) {
@@ -26,7 +26,8 @@ export async function locate(sql, lat, lng, hubs) {
     return { serviceable: true, hub: info, mode: 'zones' };
   }
   const area = await serviceArea(sql);
-  return { serviceable: inArea(area, lat, lng), hub: null, mode: area ? 'circle' : 'open', area };
+  if (!area) return { serviceable: false, hub: null, mode: 'unset', area: null };
+  return { serviceable: inArea(area, lat, lng), hub: null, mode: 'circle', area };
 }
 
 const inBbox = (b, lat, lng) => !b || (lng >= b[0] && lat >= b[1] && lng <= b[2] && lat <= b[3]);

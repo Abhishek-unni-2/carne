@@ -8,7 +8,7 @@ export const SLOT_IDS = SLOTS.map((s) => s.id);
 export const slotLabel = (id) => SLOTS.find((s) => s.id === id)?.label || id;
 
 export const DAYS_AHEAD = 3;      // today + 2 more days
-export const CUTOFF_HOURS = 2;    // a slot stops taking orders this long before it starts
+export const CUTOFF_HOURS = 4;    // a slot stops taking orders this long before it starts (kitchen prep time)
 export const HOLD_MINUTES = 20;   // an unpaid checkout holds its place this long (= Cashfree order expiry)
 export const DEFAULT_CAPACITY = 30;
 
@@ -63,7 +63,7 @@ export async function availability(sql) {
       const c = counts[key(date, s.id)] || { paid: 0, held: 0 };
       const used = c.paid + c.held;
       const state = cap <= 0 ? 'closed' : now >= closesAt(date, s.id).getTime() ? 'past' : used >= cap ? 'full' : 'open';
-      return { id: s.id, label: s.label, state, left: state === 'open' ? cap - used : 0 };
+      return { id: s.id, label: s.label, state, left: state === 'open' ? cap - used : 0, closes_at: closesAt(date, s.id).toISOString() };
     }),
   }));
 }
