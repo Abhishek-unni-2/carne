@@ -153,7 +153,7 @@ $('#logout').addEventListener('click', async () => {
 function openTab(tab) {
   $$('#tabs [data-tab]').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   if (tab === 'orders') { showOnly('ownerOrders'); loadOrders(); }
-  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); loadHubs(); }
+  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); loadHubs(); loadOffers(); }
   else { showOnly('ownerRiders'); loadRiders(); }
 }
 $$('#tabs [data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
@@ -346,7 +346,7 @@ function renderDrawer(o) {
 
     <section class="block">
       <h3>Items</h3>
-      <ul class="items">${o.items.map((i) => `<li><span>${esc(i.name)} · ${esc(i.pack)} × ${i.qty}</span><b>${rupees(i.price * i.qty)}</b></li>`).join('')}
+      <ul class="items">${o.items.map((i) => `<li><span>${esc(i.name)} · ${esc(i.pack)} × ${i.qty}</span><b>${i.free ? 'Free' : rupees(i.price * i.qty)}</b></li>`).join('')}
         ${o.discount ? `<li><span>First-order discount</span><b>−${rupees(o.discount)}</b></li>` : ''}
         ${o.delivery_fee ? `<li><span>Delivery</span><b>${rupees(o.delivery_fee)}</b></li>` : ''}
         <li class="items__total"><span>Total paid ${o.payment_method ? `(${esc(o.payment_method.replace(/_/g, ' '))})` : ''}</span><b>${rupees(o.amount)}</b></li></ul>
@@ -426,13 +426,13 @@ function drawAreaLayer() {
 function renderAreaBox() {
   const a = board.data?.area;
   $('#areaSummary').textContent = hubs.list.some((h) => h.active) ? '· not used while delivery zones are on'
-    : a ? `· ${a.radius_km} km around the unit` : '· not set: orders accepted from anywhere';
+    : a ? `· ${a.radius_km} km around the unit` : '· NOT SET: customers cannot order until you set it';
+  if (!a && !hubs.list.some((h) => h.active)) $('#areaBox').open = true;
   if (!areaEdit.draft) $('#areaRadius').value = a?.radius_km ?? 3;
   const c = areaEdit.draft || a;
   $('#areaPos').textContent = areaEdit.picking ? 'Tap the unit’s spot on the map…'
     : c ? `${areaEdit.draft ? 'New unit location' : 'Unit location'}: ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}` : '';
   $('#areaSave').disabled = !(areaEdit.draft || (a && Number($('#areaRadius').value) !== a.radius_km));
-  $('#areaClear').hidden = !a;
   $('#areaPick').textContent = areaEdit.picking ? 'Cancel picking' : 'Pick on map';
 }
 
@@ -470,10 +470,22 @@ $('#areaSave').addEventListener('click', async () => {
     loadBoard();
   } catch (err) { say(err.message); }
 });
-$('#areaClear').addEventListener('click', async () => {
-  if (!confirm('Remove the delivery limit? Customers anywhere could then place orders.')) return;
-  try { await api('/api/slots', { method: 'PATCH', body: { area: null } }); areaEdit.draft = null; say('Limit removed'); loadBoard(); }
-  catch (err) { say(err.message); }
+/* ── offers: the owner switches the first-order gift on and off ── */
+async function loadOffers() {
+  try {
+    const { first_order_gift: g } = await api('/api/offers');
+    $('#giftOn').checked = g.active;
+    $('#giftOn').disabled = false;
+  } catch (err) { say(err.message); }
+}
+$('#giftOn').addEventListener('change', async (e) => {
+  const on = e.target.checked;
+  e.target.disabled = true;
+  try {
+    await api('/api/offers', { method: 'PATCH', body: { first_order_gift: on } });
+    say(on ? 'Free Curry Cut offer is on: new customers see the pop-up and get the pack.' : 'Free Curry Cut offer is off.');
+  } catch (err) { e.target.checked = !on; say(err.message); }
+  finally { e.target.disabled = false; }
 });
 
 /* ── delivery zones: hubs with uploaded polygons (GeoJSON / KML) ── */

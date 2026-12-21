@@ -552,3 +552,46 @@ html.menu-open .menu li:nth-child(4) a{transition-delay:.18s}html.menu-open .men
   .product__name{font-size:20px;line-height:24px}
   .nosvc__title{font-size:28px;line-height:32px}
 }
+
+/* ───────── welcome offer, shown inside the location picker ───────── */
+.loc__offer{margin:0;background:#0f2a1c}
+.loc__offer img{display:block;width:100%;height:auto}
+.loc__gift{margin-top:var(--s3);padding:var(--s2) var(--s3);border:1px solid rgba(199,163,95,.45);border-radius:var(--r-md);background:#fbf3e2;font-size:14px;line-height:20px;color:var(--ink)}
+.loc__gift b{color:var(--green)}
+.loc.has-offer .loc__offer{display:block}
+@media (min-width:761px){
+  .loc.has-offer{width:min(880px,calc(100% - 32px));max-height:min(620px,calc(100dvh - 32px))}
+  .loc.has-offer[open]{display:grid;grid-template-columns:minmax(0,400px) minmax(0,1fr)}
+  .loc.has-offer .loc__offer{display:grid;place-items:center}
+  .loc.has-offer .loc__offer img{max-height:min(620px,calc(100dvh - 32px));object-fit:contain}
+  .loc.has-offer .loc__in{align-content:start;overflow:auto}
+}
+@media (max-width:760px){
+  /* phones: the whole poster in a band on top, smaller once they start typing so results have room */
+  .loc.has-offer .loc__offer img{max-height:40dvh;object-fit:contain;transition:max-height .5s var(--ease)}
+  @media (max-height:700px){.loc.has-offer .loc__offer img{max-height:30dvh}.loc.has-offer .loc__gift{display:none}}
+  .loc.has-offer:has(#locQ:focus) .loc__offer img,.loc.has-offer:has(.loc__list:not(:empty)) .loc__offer img{max-height:0}
+}
+
+/* promo bar: phones get the two offers, desktop also free delivery */
+@media (max-width:760px){.promo__wide,.promo__sep--wide{display:none}}
+
+/* ───────── delivery slots: one row per day ───────── */
+.slotdays{display:grid;gap:var(--s3)}
+.slotday{display:grid;grid-template-columns:96px 1fr;gap:var(--s3);align-items:center}
+.slotday__name{display:grid;font-size:12px;line-height:16px;color:var(--muted)}
+.slotday__name b{font:600 14px/20px var(--f);color:var(--ink)}
+.slotday__slots{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2)}
+.slotday.is-off .slotday__name{opacity:.55}
+.slotday .chip-slot small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slotday--skel{grid-template-columns:96px repeat(3,1fr);gap:var(--s2)}
+.slotday--skel i,.slotday--skel span{display:block;height:48px;border-radius:var(--r-md);background:linear-gradient(90deg,var(--line),#f3efe5,var(--line));background-size:200% 100%;animation:shimmer 1.2s var(--ease) infinite}
+.slotday--skel i{height:20px;width:70%}
+@media (max-width:480px){
+  .slotday{grid-template-columns:1fr;gap:var(--s2)}
+  .slotday__name{display:flex;gap:var(--s2);align-items:baseline}
+  .slotday--skel{grid-template-columns:repeat(3,1fr)}
+  .slotday--skel i{grid-column:1/-1}
+}
+/* keep Leaflet’s own z-indexes (up to 1000) inside the map, under the sticky checkout header and footer */
+.buy__mapwrap{z-index:0;isolation:isolate}

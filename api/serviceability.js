@@ -25,7 +25,7 @@ export default route({
     }
 
     const sql = await db();
-    const { serviceable, hub } = await locate(sql, lat, lng);
+    const { serviceable, hub, area } = await locate(sql, lat, lng);
     const city = hub?.city || place.city || '';
     const where = place.locality || city || 'this location';
     send(res, 200, {
@@ -43,7 +43,7 @@ export default route({
       isLocationServiceable: serviceable,
       message: serviceable
         ? `Great news, we deliver to ${where}.`
-        : `We don't deliver to ${where} yet. Right now we deliver in ${AREAS}.`,
+        : `Sorry, we don't deliver to ${where}. We deliver within ${area?.radius_km ?? 3} km of our Haralur unit: ${AREAS}.`,
     });
   },
 });

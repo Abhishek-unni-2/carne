@@ -1,9 +1,16 @@
 // Payment confirmation shared by verify-payment, the Cashfree webhook and the admin "recheck".
 import { cashfree, OFFERS } from './_lib.js';
 
-// What a customer pays for an items total. phone (optional) decides the first-orders discount.
+// Is the first-order gift switched on? Default on until the owner turns it off.
+export async function giftActive(sql) {
+  const [row] = await sql`select value from settings where key = 'first_order_gift'`;
+  return row?.value?.active !== false;
+}
+
+// What a customer pays for an items total. phone (optional) decides the first-orders discount and gift.
 export async function quote(sql, subtotal, phone) {
   const f = OFFERS.firstOrders;
+  const g = OFFERS.firstOrderGift;
   let paidBefore = null;
   if (phone) {
     const [r] = await sql`select count(*)::int as n from orders where phone = ${phone} and status in ('paid','out_for_delivery','delivered')`;
@@ -12,9 +19,14 @@ export async function quote(sql, subtotal, phone) {
   const eligible = paidBefore !== null && paidBefore < f.count;
   const discount = eligible && subtotal >= f.minSubtotal ? f.discount : 0;
   const deliveryFee = subtotal >= OFFERS.freeDeliveryFrom ? 0 : OFFERS.deliveryFee;
+  const giftOn = await giftActive(sql);
+  const firstOrder = paidBefore === 0;
   return {
     subtotal,
     discount,
+    // { name, pack } when this order gets the free pack
+    gift: giftOn && firstOrder && subtotal >= g.minSubtotal ? { name: g.name, pack: g.label } : null,
+    gift_offer: giftOn ? { first_order: paidBefore === null ? null : firstOrder, min_subtotal: g.minSubtotal, name: g.name, pack: g.label } : null,
     delivery_fee: deliveryFee,
     total: subtotal - discount + deliveryFee,
     // for the checkout's hints

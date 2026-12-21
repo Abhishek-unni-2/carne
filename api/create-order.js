@@ -5,7 +5,7 @@
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
-import { PRODUCTS, MAX_QTY, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { PRODUCTS, OFFERS, MAX_QTY, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
 import { quote } from './_orders.js';
 import { locate } from './_zones.js';
@@ -54,8 +54,9 @@ export default route({
     const where = await locate(await db(), lat, lng);
     if (!where.serviceable) {
       throw fail(400, where.mode === 'circle'
-        ? `Sorry, we don't deliver to this location yet. We currently deliver within ${where.area.radius_km} km of our kitchen.`
-        : "Sorry, we don't deliver to this location yet. Move the pin inside the shaded delivery zone.");
+        ? `Sorry, we don't deliver to this location. We deliver within ${where.area.radius_km} km of our Haralur unit.`
+        : where.mode === 'zones' ? "Sorry, we don't deliver to this location. Move the pin inside the shaded delivery zone."
+          : "Sorry, we don't deliver to this location.");
     }
     const accuracy = Number.isFinite(Number(b.accuracy)) && b.accuracy !== null ? Math.min(Number(b.accuracy), 1e5) : null;
 
@@ -73,6 +74,10 @@ export default route({
     const sql = await db();
     const price = await quote(sql, subtotal, phone);
     const amount = price.total;
+    if (price.gift) {
+      const g = OFFERS.firstOrderGift;
+      items.push({ product: g.product, pack_id: g.pack, name: `${g.name} (free first-order gift)`, pack: g.label, price: 0, qty: 1, free: true });
+    }
     const cap = (await capacities(sql, [slotDate])).caps[`${slotDate}|${slot}`];
     if (!(cap > 0)) throw fail(409, 'That slot is closed. Please pick another.');
     // Count and insert in one statement, so two customers can't both take the last place.
@@ -103,7 +108,7 @@ export default route({
             return_url: `${origin(req)}/?cf_order={order_id}#shop`,
             notify_url: `${origin(req)}/api/cashfree-webhook`,
           },
-          order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''} · ${slotDate} ${slotLabel(slot)}`,
+          order_note: `${item.name} · ${item.pack}${qty > 1 ? ` × ${qty}` : ''}${price.gift ? ` + free ${price.gift.name} ${price.gift.pack}` : ''} · ${slotDate} ${slotLabel(slot)}`,
           // The slot place is held only this long, so the payment link expires with it.
           order_expiry_time: new Date(Date.now() + HOLD_MINUTES * 60e3).toISOString(),
         },

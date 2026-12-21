@@ -32,7 +32,7 @@ const check = (place) => api('/api/serviceability', {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(place),
 });
 
-export function initLocation({ say = () => {} } = {}) {
+export function initLocation({ say = () => {}, offer = Promise.resolve(false) } = {}) {
   const root = document.documentElement;
   const dialog = $('#loc');
   const input = $('#locQ');
@@ -68,6 +68,13 @@ export function initLocation({ say = () => {} } = {}) {
   }
 
   /* ── modal ── */
+  // The first-order offer poster sits inside this picker, so a new customer sees one screen, not two.
+  offer.then((on) => {
+    dialog.classList.toggle('has-offer', on);
+    $('.loc__offer', dialog).hidden = !on;
+    $('.loc__gift', dialog).hidden = !on;
+  });
+
   function open() {
     session = crypto.randomUUID?.() || String(Math.random()).slice(2);
     input.value = '';
@@ -190,8 +197,8 @@ export function initLocation({ say = () => {} } = {}) {
   const saved = savedLocation();
   if (!saved) {
     label(null);
-    // First visit: ask where to deliver (unless a payment confirmation is already on screen)
-    setTimeout(() => { if (!$('#buy').open && !savedLocation()) open(); }, 600);
+    // First visit: ask where to deliver (with the offer poster when it's on), but not over a payment confirmation
+    offer.then(() => setTimeout(() => { if (!$('#buy').open && !savedLocation() && !new URLSearchParams(location.search).has('cf_order')) open(); }, 300));
     return;
   }
   // Repeat visit: re-check the saved point before trusting it.
