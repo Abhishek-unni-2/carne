@@ -3,11 +3,20 @@
 //   PATCH (owner)    { defaults: { morning, midday, evening } }       → default limit per slot
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
 //                    { area: { lat, lng, radius_km } | null }          → delivery circle around the kitchen (null = no limit)
-import { route, fail, send, readJson, serviceArea } from './_lib.js';
+// /api/slots?offers  (kept in this file: the Vercel Hobby plan allows at most 12 functions)
+//   GET (public)     → { first_order_gift: { active, min_subtotal, name, pack } }   for the offer poster and checkout
+//   PATCH (owner)    { first_order_gift: boolean }                                   → switch the gift on or off
+import { route, fail, send, readJson, serviceArea, query, OFFERS } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { activeHubs } from './_zones.js';
 import { SLOT_IDS, availability } from './_slots.js';
+import { giftActive } from './_orders.js';
+
+const gift = (active) => {
+  const g = OFFERS.firstOrderGift;
+  return { active, min_subtotal: g.minSubtotal, name: g.name, pack: g.label };
+};
 
 const limit = (v) => {
   const n = Number(v);
@@ -18,6 +27,7 @@ const limit = (v) => {
 export default route({
   async GET(req, res) {
     const sql = await db();
+    if (query(req).has('offers')) return send(res, 200, { first_order_gift: gift(await giftActive(sql)) });
     // Active hub zones replace the kitchen circle; checkout draws whichever applies.
     const [area, days, hubs] = await Promise.all([serviceArea(sql), availability(sql), activeHubs(sql)]);
     const zones = hubs.map((h) => ({ id: h.id, name: h.name, zone: h.zone }));
@@ -28,6 +38,12 @@ export default route({
     const sql = await db();
     await requireSession(req, sql, ['owner']);
     const b = await readJson(req);
+    if (query(req).has('offers')) {
+      if (typeof b.first_order_gift !== 'boolean') throw fail(400, 'Say whether the first-order gift is on or off.');
+      await sql`insert into settings (key, value) values ('first_order_gift', ${JSON.stringify({ active: b.first_order_gift })}::jsonb)
+                on conflict (key) do update set value = excluded.value`;
+      return send(res, 200, { first_order_gift: gift(b.first_order_gift) });
+    }
     if (b.area !== undefined) {
       if (b.area === null) {
         await sql`delete from settings where key = 'service_area'`;
