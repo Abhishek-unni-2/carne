@@ -668,7 +668,7 @@ addEventListener('load', () => ScrollTrigger.refresh());
 // No separate pop-up: when the owner has the offer on and this device hasn't ordered yet, the poster is
 // shown inside the "Where should we deliver?" picker. Resolves true when it should be shown.
 function loadOffer() {
-  return fetch('/api/offers', { cache: 'no-store' })
+  return fetch('/api/slots?offers', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((o) => {
       if (!o?.first_order_gift?.active) return false;

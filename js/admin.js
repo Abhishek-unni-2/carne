@@ -473,7 +473,7 @@ $('#areaSave').addEventListener('click', async () => {
 /* ── offers: the owner switches the first-order gift on and off ── */
 async function loadOffers() {
   try {
-    const { first_order_gift: g } = await api('/api/offers');
+    const { first_order_gift: g } = await api('/api/slots?offers');
     $('#giftOn').checked = g.active;
     $('#giftOn').disabled = false;
   } catch (err) { say(err.message); }
@@ -482,7 +482,7 @@ $('#giftOn').addEventListener('change', async (e) => {
   const on = e.target.checked;
   e.target.disabled = true;
   try {
-    await api('/api/offers', { method: 'PATCH', body: { first_order_gift: on } });
+    await api('/api/slots?offers', { method: 'PATCH', body: { first_order_gift: on } });
     say(on ? 'Free Curry Cut offer is on: new customers see the pop-up and get the pack.' : 'Free Curry Cut offer is off.');
   } catch (err) { e.target.checked = !on; say(err.message); }
   finally { e.target.disabled = false; }
