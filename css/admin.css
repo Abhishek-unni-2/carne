@@ -235,3 +235,14 @@ input:focus,select:focus{outline:0;border-color:var(--gold-2);box-shadow:0 0 0 3
 .rstop__body{display:grid;gap:.3rem;padding:.8rem;border:1px solid var(--line);border-radius:var(--r)}
 .rstop.is-next .rstop__body{border:2px solid var(--gold);background:#fffaf0}
 .rstop__tag{justify-self:start;background:var(--gold);color:var(--green);font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:.15rem .5rem;border-radius:999px}
+.hub{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+.hub.is-off .hub__info{opacity:.55}
+.hub__swatch{width:.8rem;height:.8rem;border-radius:.2rem;flex:none}
+.hub__info{flex:1 1 12rem;display:grid}
+.hub__on{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer}
+.hub__on input{width:auto;min-height:0}
+.hub__file{cursor:pointer}
+.hubform{display:grid;gap:.6rem;margin-top:.8rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.hubform h3{margin:0;font-size:1rem}
+.hubform__row{display:grid;grid-template-columns:2fr 1.4fr 1.4fr;gap:.6rem}
+@media (max-width:40rem){.hubform__row{grid-template-columns:1fr}}

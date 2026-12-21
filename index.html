@@ -3,285 +3,285 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Carne &amp; Gusto — Good Food. Thoughtfully Crafted.</title>
-  <meta name="description" content="Carne &amp; Gusto is fresh chicken delivered in HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura, Bengaluru: Curry Cut, Breast Boneless, Boneless Thighs and Wings.">
+  <title>Carne &amp; Gusto — Fresh chicken delivered in Bengaluru</title>
+  <meta name="description" content="Order fresh chicken online from Carne &amp; Gusto: Curry Cut, Breast Boneless, Boneless Thighs and Wings. Free delivery in HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura, Bengaluru.">
   <meta name="theme-color" content="#16351f">
-  <meta property="og:title" content="Carne &amp; Gusto — Good Food. Thoughtfully Crafted.">
-  <meta property="og:description" content="Fresh chicken for Bengaluru. Four cuts, named plainly.">
+  <meta property="og:title" content="Carne &amp; Gusto — Fresh chicken delivered in Bengaluru">
+  <meta property="og:description" content="Four fresh cuts, delivered free in your chosen slot.">
   <meta property="og:type" content="website">
   <meta property="og:image" content="assets/images/green-banner.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316351f'/%3E%3Cpath d='M16 6a10 10 0 0 0-10 10h10z' fill='%23c7a35f'/%3E%3Cpath d='M17.5 6A10 10 0 0 1 26 14.5h-8.5z' fill='%23f8f2e4'/%3E%3Cpath d='M26 17.5A10 10 0 0 1 17.5 26v-8.5z' fill='%23c7a35f'/%3E%3Cpath d='M14.500 26A10 10 0 0 1 6 17.500h8.500z' fill='%231f4a2e'/%3E%3C/svg%3E">
-  <script>document.documentElement.classList.add('js','is-loading')</script>
-  <link rel="preload" href="assets/fonts/bebas.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/yellowtail.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/dmsans.woff2" as="font" type="font/woff2" crossorigin>
+  <script>document.documentElement.classList.add('js')</script>
+  <link rel="preload" href="assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/barberchop.otf" as="font" type="font/otf" crossorigin>
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <a class="skip" href="#belief">Skip to content</a>
+  <a class="skip" href="#shop">Skip to products</a>
 
-  <!-- Loader: the name sits on a spinning 3D ring that slows, unrolls flat so it reads clearly, then flies past the camera. -->
-  <div class="loader" id="loader" role="status" aria-live="polite" aria-label="Loading Carne &amp; Gusto">
-    <div class="loader__glow" aria-hidden="true"></div>
-    <div class="loader__stage" id="loaderStage">
-      <div class="loader__ring" id="loaderRing" aria-hidden="true"></div>
+  <p class="promo"><span><b>₹30 off</b> your first 5 orders of ₹299 or more</span><span class="promo__sep" aria-hidden="true">·</span><span><b>Free delivery</b> on every order</span></p>
+
+  <header class="nav" id="nav">
+    <div class="wrap nav__in">
+      <div class="nav__left">
+        <a class="nav__brand" href="#top" aria-label="Carne &amp; Gusto — home">Carne <i>&amp;</i> Gusto</a>
+        <button class="locbtn" id="locBtn" type="button" aria-haspopup="dialog" data-loc-open>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+          <span class="locbtn__txt"><small>Deliver to</small><b id="locLabel">Choose location</b></span>
+          <svg class="locbtn__chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <nav aria-label="Primary">
+        <ul class="nav__links">
+          <li><a href="#shop">Shop</a></li>
+          <li><a href="#combos">Combos</a></li>
+          <li><a href="#how">How it works</a></li>
+          <li><a href="#availability">Delivery areas</a></li>
+          <li><a href="#faq">FAQ</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+      </nav>
+      <div class="nav__actions">
+        <a class="nav__track" id="navTrack" href="#" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+          Track order
+        </a>
+        <a class="btn btn--sm" href="#shop">Order now</a>
+        <button class="nav__toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
+      </div>
     </div>
-    <p class="loader__floor" aria-hidden="true"></p>
-    <p class="loader__tag" aria-hidden="true">Simply superior.</p>
-  </div>
-
-
-  <nav class="nav" id="nav" data-theme="dark" aria-label="Primary">
-    <a class="nav__brand" href="#top" aria-label="Carne &amp; Gusto — home">Carne <i>&amp;</i> Gusto</a>
-    <ul class="nav__links">
-      <li><a href="#top">Home</a></li>
-      <li><a href="#story">Our Story</a></li>
-      <li><a href="#range">Products</a></li>
-      <li><a href="#difference">Our Difference</a></li>
-      <li><a href="#availability">Availability</a></li>
-      <li><a href="#contact">Contact</a></li>
-    </ul>
-    <button class="nav__toggle" id="navToggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><span></span><span></span></button>
-  </nav>
+  </header>
 
   <div class="menu" id="menu" aria-hidden="true">
     <ul>
-      <li><a href="#top">Home</a></li>
-      <li><a href="#story">Our Story</a></li>
-      <li><a href="#range">Products</a></li>
-      <li><a href="#difference">Our Difference</a></li>
-      <li><a href="#availability">Availability</a></li>
+      <li><a href="#shop">Shop</a></li>
+      <li><a href="#combos">Combos</a></li>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#availability">Delivery areas</a></li>
+      <li><a href="#faq">FAQ</a></li>
       <li><a href="#contact">Contact</a></li>
     </ul>
   </div>
 
   <main>
-    <!-- 1 · HERO — point of view first. No product, no photography. -->
-    <header class="hero" id="top" data-theme="dark">
-      <!-- Rotating background photos: add or reorder <img> tags here. -->
-      <div class="hero__bg" id="heroBg" aria-hidden="true">
-        <img class="is-on" src="assets/images/hero.jpg" alt="" fetchpriority="high">
-        <img src="assets/images/boneless-thighs.jpg" alt="" loading="lazy">
-        <img src="assets/images/curry-cut.jpg" alt="" loading="lazy">
-        <img src="assets/images/strip-3.jpg" alt="" loading="lazy">
-        <img src="assets/images/label.jpg" alt="" loading="lazy">
-      </div>
-
-      <div class="wrap hero__copy">
-        <p class="eyebrow hero__eyebrow">Fresh chicken <span class="dot"></span> Bengaluru</p>
-        <h1 class="hero__title" aria-label="Good Food. Thoughtfully Crafted.">
-          <span class="ln"><span>Good Food.</span></span>
-          <span class="ln"><span><em>Thoughtfully</em></span></span>
-          <span class="ln"><span><em>Crafted.</em></span></span>
-        </h1>
-        <p class="hero__tag">Freshness. Quality. Trust.<br>In every cut.</p>
-        <p class="hero__lede">Carne &amp; Gusto is a fresh chicken brand built on a simple belief: what you bring home deserves the same care as what is served at a good table. A deliberately small range of cuts, made to be part of an ordinary, well-fed week.</p>
-        <div class="hero__cta">
-          <a class="btn btn--gold" href="#range">Explore our products <span aria-hidden="true">→</span></a>
-          <a class="btn btn--ghost" href="#story">Our story <span aria-hidden="true">→</span></a>
+    <!-- INTRO: one line, then straight into the products -->
+    <section class="intro" id="top">
+      <div class="wrap intro__in">
+        <div>
+          <h1 class="intro__title">Fresh chicken, delivered in your slot</h1>
+          <ul class="intro__facts">
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>Free delivery</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Pick your delivery time</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Hygienically packed, kept cold</li>
+          </ul>
         </div>
-      </div>
-
-      <div class="wrap hero__foot">
-        <ul class="hero__trust" aria-label="Our promises"><li><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Trusted<br>Quality</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M4.2 7l15.6 10M19.8 7L4.2 17M9 4l3 2 3-2M9 20l3-2 3 2"/></svg><span>Perfect<br>Cold Chain</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"/><path d="M5 19c3-4 6-7 10-9"/></svg><span>Hygienic<br>Processing</span></li><li><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5.5"/><path d="M8.5 13.5L7 21l5-3 5 3-1.500-7.500"/></svg><span>Consistent<br>Freshness</span></li></ul>
-        <a class="hero__scroll" href="#story"><span class="hero__scrollline" aria-hidden="true"></span>Scroll</a>
-      </div>
-    </header>
-
-    <!-- 2 · OUR STORY -->
-    <section class="story" id="story" data-theme="light">
-      <div class="wrap story__top">
-        <p class="eyebrow story__label">Our Story</p>
-        <h2 class="story__head" data-reveal>Simply<br><em>Superior.</em></h2>
-        <div class="story__body" id="manifesto">
-          <p>At Carne &amp; Gusto, we believe exceptional quality begins with uncompromising standards.</p>
-          <p>Born from a passion for premium freshness, we bring together meticulous processing, superior hygiene and thoughtful craftsmanship to deliver chicken of exceptional quality.</p>
-          <p>Every cut is handled with care, every detail considered, and every standard upheld — because excellence is never accidental.</p>
-          <p>More than freshness, we deliver a promise of quality, care and confidence.</p>
-          <p><strong>Carne &amp; Gusto — Simply Superior.</strong></p>
-        </div>
-      </div>
-
-      <figure class="story__image" data-theme="dark">
-        <picture><source srcset="assets/images/hero.webp" type="image/webp"><img src="assets/images/hero.jpg" width="1376" height="768" loading="lazy" alt="Raw chicken pieces on a slate slab with rosemary and flaky salt beside them, in a rustic kitchen"></picture>
-      </figure>
-
-      <div class="wrap">
-        <ol class="story__pts">
-          <li data-reveal>
-            <span class="story__n">01</span>
-            <h3>Product First</h3>
-            <p>What goes into the range matters more than how many things are in it. We would rather do a few things properly than many things adequately.</p>
-          </li>
-          <li data-reveal>
-            <span class="story__n">02</span>
-            <h3>Built on Trust</h3>
-            <p>Plain language, honest descriptions, no overstatement. You should always know exactly what you are bringing home and why it is worth it.</p>
-          </li>
-          <li data-reveal>
-            <span class="story__n">03</span>
-            <h3>Made for Everyday Life</h3>
-            <p>Good food should not be reserved for occasions. It should fit the way you actually cook, on the days you actually cook.</p>
-          </li>
-        </ol>
+        <nav class="intro__tabs" aria-label="Jump to">
+          <a href="#shop">Fresh cuts <span>4</span></a>
+          <a href="#combos">Combos <span>3</span></a>
+        </nav>
       </div>
     </section>
 
-    <!-- 4 · THE RANGE -->
-    <section class="range" id="range" data-theme="light">
-      <div class="wrap range__head">
-        <div>
-          <p class="eyebrow">Our Products</p>
-          <h2 class="h2 range__title">Fresh Cuts.<br><em>Superior Quality.</em></h2>
-        </div>
-        <p class="range__note">Every cut we offer is meant to earn its place in your kitchen. Each one is described exactly as it is — nothing more, nothing less.</p>
-      </div>
 
+    <!-- NOT SERVICEABLE: shown instead of the catalogue when the saved location is outside every zone -->
+    <section class="nosvc" id="nosvc" hidden>
       <div class="wrap">
-        <div class="cuts" id="cuts">
-          <article class="cut is-active" tabindex="0" data-i="0" aria-label="Curry Cut">
-            <picture><source srcset="assets/images/curry-cut.webp" type="image/webp"><img src="assets/images/curry-cut.jpg" width="1024" height="1024" loading="lazy" alt="Curry Cut"></picture>
-            <span class="cut__rail" aria-hidden="true">Curry Cut</span>
-            <div class="cut__body">
-              <p class="cut__num">Fresh Chicken</p>
-              <h3 class="cut__name">Curry Cut</h3>
-              <p class="cut__price">450 g · <b>₹199</b> <span class="cut__sep">|</span> 1 kg · <b>₹399</b></p>
-              <button class="btn btn--gold" type="button" data-buy="curry-cut" data-packs="[{&quot;id&quot;: &quot;450g&quot;, &quot;label&quot;: &quot;450 g&quot;, &quot;price&quot;: 199}, {&quot;id&quot;: &quot;1kg&quot;, &quot;label&quot;: &quot;1 kg&quot;, &quot;price&quot;: 399}]">Buy now <span aria-hidden="true">→</span></button>
+        <div class="nosvc__card">
+          <svg class="nosvc__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><path d="M9.5 7.5l5 5M14.5 7.5l-5 5"/></svg>
+          <h2 class="nosvc__title" id="nosvcTitle">We don’t deliver here yet</h2>
+          <p class="nosvc__msg" id="nosvcMsg"></p>
+          <p class="nosvc__label">Right now we deliver in</p>
+          <ul class="nosvc__areas"><li>HSR Layout</li><li>Haralur</li><li>Kasavanhalli</li><li>Eastwood Township</li><li>Ambalipura</li></ul>
+          <button class="btn btn--lg" type="button" data-loc-open>Change delivery location</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SHOP -->
+    <section class="shop" id="shop">
+      <div class="wrap">
+        <div class="shop__head">
+          <h2 class="shop__title">Fresh cuts</h2>
+          <p class="shop__hint">Pick a pack size, then tap Buy now</p>
+        </div>
+
+        <div class="products" id="cuts">
+          <article class="product" data-reveal>
+            <div class="product__img"><picture><source srcset="assets/images/curry-cut.webp" type="image/webp"><img src="assets/images/curry-cut.jpg" width="1024" height="1024" loading="lazy" alt="Curry cut chicken pieces"></picture><span class="tag">Bestseller</span></div>
+            <div class="product__body">
+              <h3 class="product__name">Curry Cut</h3>
+              <p class="product__desc">Bone in pieces sized for curries, biryani and roasts.</p>
+              <div class="product__packs" role="radiogroup" aria-label="Pack size for Curry Cut"></div>
+              <div class="product__foot">
+                <p class="product__price"></p>
+                <button class="btn" type="button" data-buy="curry-cut" data-packs="[{&quot;id&quot;: &quot;450g&quot;, &quot;label&quot;: &quot;450 g&quot;, &quot;price&quot;: 199}, {&quot;id&quot;: &quot;1kg&quot;, &quot;label&quot;: &quot;1 kg&quot;, &quot;price&quot;: 399}]">Buy now</button>
+              </div>
             </div>
           </article>
-          <article class="cut" tabindex="0" data-i="1" aria-label="Breast Boneless">
-            <picture><source srcset="assets/images/breast-boneless.webp" type="image/webp"><img src="assets/images/breast-boneless.jpg" width="1024" height="1024" loading="lazy" alt="Breast Boneless"></picture>
-            <span class="cut__rail" aria-hidden="true">Breast Boneless</span>
-            <div class="cut__body">
-              <p class="cut__num">Fresh Chicken</p>
-              <h3 class="cut__name">Breast Boneless</h3>
-              <p class="cut__price">400 g · <b>₹299</b> <span class="cut__sep">|</span> 1 kg · <b>₹599</b></p>
-              <button class="btn btn--gold" type="button" data-buy="breast-boneless" data-packs="[{&quot;id&quot;: &quot;400g&quot;, &quot;label&quot;: &quot;400 g&quot;, &quot;price&quot;: 299}, {&quot;id&quot;: &quot;1kg&quot;, &quot;label&quot;: &quot;1 kg&quot;, &quot;price&quot;: 599}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="product" data-reveal>
+            <div class="product__img"><picture><source srcset="assets/images/breast-boneless.webp" type="image/webp"><img src="assets/images/breast-boneless.jpg" width="1024" height="1024" loading="lazy" alt="Boneless chicken breast fillets"></picture></div>
+            <div class="product__body">
+              <h3 class="product__name">Breast Boneless</h3>
+              <p class="product__desc">Lean fillets for grills, stir fries and salads.</p>
+              <div class="product__packs" role="radiogroup" aria-label="Pack size for Breast Boneless"></div>
+              <div class="product__foot">
+                <p class="product__price"></p>
+                <button class="btn" type="button" data-buy="breast-boneless" data-packs="[{&quot;id&quot;: &quot;400g&quot;, &quot;label&quot;: &quot;400 g&quot;, &quot;price&quot;: 299}, {&quot;id&quot;: &quot;1kg&quot;, &quot;label&quot;: &quot;1 kg&quot;, &quot;price&quot;: 599}]">Buy now</button>
+              </div>
             </div>
           </article>
-          <article class="cut" tabindex="0" data-i="2" aria-label="Boneless Thighs">
-            <picture><source srcset="assets/images/boneless-thighs.webp" type="image/webp"><img src="assets/images/boneless-thighs.jpg" width="1024" height="1024" loading="lazy" alt="Boneless Thighs"></picture>
-            <span class="cut__rail" aria-hidden="true">Boneless Thighs</span>
-            <div class="cut__body">
-              <p class="cut__num">Fresh Chicken</p>
-              <h3 class="cut__name">Boneless Thighs</h3>
-              <p class="cut__price">450 g · <b>₹349</b></p>
-              <button class="btn btn--gold" type="button" data-buy="boneless-thighs" data-packs="[{&quot;id&quot;: &quot;450g&quot;, &quot;label&quot;: &quot;450 g&quot;, &quot;price&quot;: 349}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="product" data-reveal>
+            <div class="product__img"><picture><source srcset="assets/images/boneless-thighs.webp" type="image/webp"><img src="assets/images/boneless-thighs.jpg" width="1024" height="1024" loading="lazy" alt="Boneless chicken thigh pieces"></picture></div>
+            <div class="product__body">
+              <h3 class="product__name">Boneless Thighs</h3>
+              <p class="product__desc">Juicy thigh meat for kebabs, tikka and pan fries.</p>
+              <div class="product__packs" role="radiogroup" aria-label="Pack size for Boneless Thighs"></div>
+              <div class="product__foot">
+                <p class="product__price"></p>
+                <button class="btn" type="button" data-buy="boneless-thighs" data-packs="[{&quot;id&quot;: &quot;450g&quot;, &quot;label&quot;: &quot;450 g&quot;, &quot;price&quot;: 349}]">Buy now</button>
+              </div>
             </div>
           </article>
-          <article class="cut" tabindex="0" data-i="3" aria-label="Wings with Skin">
-            <picture><source srcset="assets/images/wings.webp" type="image/webp"><img src="assets/images/wings.jpg" width="1024" height="1024" loading="lazy" alt="Wings with Skin"></picture>
-            <span class="cut__rail" aria-hidden="true">Wings with Skin</span>
-            <div class="cut__body">
-              <p class="cut__num">Fresh Chicken</p>
-              <h3 class="cut__name">Wings with Skin</h3>
-              <p class="cut__price">250 g · <b>₹149</b></p>
-              <button class="btn btn--gold" type="button" data-buy="wings" data-packs="[{&quot;id&quot;: &quot;250g&quot;, &quot;label&quot;: &quot;250 g&quot;, &quot;price&quot;: 149}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="product" data-reveal>
+            <div class="product__img"><picture><source srcset="assets/images/wings.webp" type="image/webp"><img src="assets/images/wings.jpg" width="1024" height="1024" loading="lazy" alt="Chicken wings with skin"></picture></div>
+            <div class="product__body">
+              <h3 class="product__name">Wings with Skin</h3>
+              <p class="product__desc">Skin on wings for frying, baking and starters.</p>
+              <div class="product__packs" role="radiogroup" aria-label="Pack size for Wings with Skin"></div>
+              <div class="product__foot">
+                <p class="product__price"></p>
+                <button class="btn" type="button" data-buy="wings" data-packs="[{&quot;id&quot;: &quot;250g&quot;, &quot;label&quot;: &quot;250 g&quot;, &quot;price&quot;: 149}]">Buy now</button>
+              </div>
             </div>
           </article>
         </div>
       </div>
+    </section>
 
-      <div class="wrap combos" id="combos">
-        <div class="combos__head">
-          <div>
-            <p class="eyebrow">Combos</p>
-            <h3 class="combos__title">More for the table, <em>for less.</em></h3>
+    <!-- COMBOS -->
+    <section class="combos" id="combos">
+      <div class="wrap">
+        <div class="cbanner" data-reveal>
+          <div class="cbanner__copy">
+            <p class="cbanner__kicker">Combos</p>
+            <h2 class="cbanner__title">More for the table, for less</h2>
+            <p class="cbanner__sub">Our most loved cuts, bundled together. Save up to ₹148 on one order.</p>
+            <p class="offer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg><span><b>₹30 off</b> your first 5 orders of ₹299 or more, applied at checkout</span></p>
           </div>
-          <p class="offer"><b>₹30 off</b> your first 5 orders of ₹299 or more · <b>Free delivery</b> on every order</p>
+          <picture class="cbanner__img"><source srcset="assets/images/combos-banner.webp" type="image/webp"><img src="assets/images/combos-banner.jpg" width="1400" height="931" loading="lazy" alt="Chicken breasts, legs and wings in a dark serving tray"></picture>
         </div>
         <div class="combos__grid">
-          <article class="combo">
-            <p class="combo__num">01</p>
-            <h3 class="combo__name">Family Weekend Combo</h3>
-            <p class="combo__line">Two favourites for a weekend table.</p>
-            <ul class="combo__items"><li>Curry Cut 1 kg</li><li>Wings with Skin 250 g</li></ul>
-            <div class="combo__foot">
-              <p class="combo__price">₹499</p>
-              <button class="btn btn--gold" type="button" data-buy="family-weekend-combo" data-title="Family Weekend Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Wings 250 g&quot;, &quot;price&quot;: 499}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="combo" data-reveal>
+            <div class="combo__img"><picture><source srcset="assets/images/combo-family.webp" type="image/webp"><img src="assets/images/combo-family.jpg" width="800" height="800" loading="lazy" alt="Bone in curry cut chicken on a plate with whole spices"></picture><span class="save">Save ₹49</span></div>
+            <div class="combo__body">
+              <h3 class="combo__name">Family Weekend Combo</h3>
+              <p class="combo__line">Two favourites for a weekend table.</p>
+              <ul class="combo__items"><li><picture><source srcset="assets/images/thumb-curry-cut.webp" type="image/webp"><img src="assets/images/thumb-curry-cut.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Curry Cut<b>1 kg</b></span></li><li><picture><source srcset="assets/images/thumb-wings.webp" type="image/webp"><img src="assets/images/thumb-wings.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Wings with Skin<b>250 g</b></span></li></ul>
+              <div class="combo__foot">
+                <p class="combo__price">₹499 <s>₹548</s></p>
+                <button class="btn" type="button" data-buy="family-weekend-combo" data-title="Family Weekend Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Wings 250 g&quot;, &quot;price&quot;: 499}]">Buy now</button>
+              </div>
             </div>
           </article>
-          <article class="combo">
-            <p class="combo__num">02</p>
-            <h3 class="combo__name">Protein Lover Combo</h3>
-            <p class="combo__line">Lean breast and juicy thighs, both boneless.</p>
-            <ul class="combo__items"><li>Breast Boneless 400 g</li><li>Boneless Thighs 450 g</li></ul>
-            <div class="combo__foot">
-              <p class="combo__price">₹549</p>
-              <button class="btn btn--gold" type="button" data-buy="protein-lover-combo" data-title="Protein Lover Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Breast Boneless 400 g + Boneless Thighs 450 g&quot;, &quot;price&quot;: 549}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="combo" data-reveal>
+            <div class="combo__img"><div class="combo__split"><picture><source srcset="assets/images/breast-boneless.webp" type="image/webp"><img src="assets/images/breast-boneless.jpg" width="1024" height="1024" loading="lazy" alt="Boneless chicken breast fillets"></picture><picture><source srcset="assets/images/boneless-thighs.webp" type="image/webp"><img src="assets/images/boneless-thighs.jpg" width="1024" height="1024" loading="lazy" alt="Boneless chicken thigh pieces"></picture></div><span class="save">Save ₹99</span></div>
+            <div class="combo__body">
+              <h3 class="combo__name">Protein Lover Combo</h3>
+              <p class="combo__line">Lean breast and juicy thighs, both boneless.</p>
+              <ul class="combo__items"><li><picture><source srcset="assets/images/thumb-breast-boneless.webp" type="image/webp"><img src="assets/images/thumb-breast-boneless.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Breast Boneless<b>400 g</b></span></li><li><picture><source srcset="assets/images/thumb-boneless-thighs.webp" type="image/webp"><img src="assets/images/thumb-boneless-thighs.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Boneless Thighs<b>450 g</b></span></li></ul>
+              <div class="combo__foot">
+                <p class="combo__price">₹549 <s>₹648</s></p>
+                <button class="btn" type="button" data-buy="protein-lover-combo" data-title="Protein Lover Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Breast Boneless 400 g + Boneless Thighs 450 g&quot;, &quot;price&quot;: 549}]">Buy now</button>
+              </div>
             </div>
           </article>
-          <article class="combo">
-            <p class="combo__num">03</p>
-            <h3 class="combo__name">Weekend Feast Combo</h3>
-            <p class="combo__line">Curry, grill and starters in one order.</p>
-            <ul class="combo__items"><li>Curry Cut 1 kg</li><li>Breast Boneless 400 g</li><li>Wings with Skin 250 g</li></ul>
-            <div class="combo__foot">
-              <p class="combo__price">₹699</p>
-              <button class="btn btn--gold" type="button" data-buy="weekend-feast-combo" data-title="Weekend Feast Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Breast Boneless 400 g + Wings 250 g&quot;, &quot;price&quot;: 699}]">Buy now <span aria-hidden="true">→</span></button>
+          <article class="combo combo--best" data-reveal>
+            <div class="combo__img"><picture><source srcset="assets/images/combo-feast.webp" type="image/webp"><img src="assets/images/combo-feast.jpg" width="800" height="800" loading="lazy" alt="Chicken breasts, wings and drumsticks on a wooden board"></picture><span class="save">Save ₹148</span><span class="combo__flag">Best value</span></div>
+            <div class="combo__body">
+              <h3 class="combo__name">Weekend Feast Combo</h3>
+              <p class="combo__line">Curry, grill and starters in one order.</p>
+              <ul class="combo__items"><li><picture><source srcset="assets/images/thumb-curry-cut.webp" type="image/webp"><img src="assets/images/thumb-curry-cut.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Curry Cut<b>1 kg</b></span></li><li><picture><source srcset="assets/images/thumb-breast-boneless.webp" type="image/webp"><img src="assets/images/thumb-breast-boneless.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Breast Boneless<b>400 g</b></span></li><li><picture><source srcset="assets/images/thumb-wings.webp" type="image/webp"><img src="assets/images/thumb-wings.jpg" width="96" height="96" loading="lazy" alt=""></picture><span>Wings with Skin<b>250 g</b></span></li></ul>
+              <div class="combo__foot">
+                <p class="combo__price">₹699 <s>₹847</s></p>
+                <button class="btn" type="button" data-buy="weekend-feast-combo" data-title="Weekend Feast Combo" data-packs="[{&quot;id&quot;: &quot;combo&quot;, &quot;label&quot;: &quot;Curry Cut 1 kg + Breast Boneless 400 g + Wings 250 g&quot;, &quot;price&quot;: 699}]">Buy now</button>
+              </div>
             </div>
           </article>
         </div>
       </div>
     </section>
 
-    <!-- 5 · QUALITY & TRUST -->
-    <section class="diff" id="difference" data-theme="dark">
-      <div class="wrap diff__grid">
-        <div class="diff__intro">
-          <p class="eyebrow">Our Difference</p>
-          <h2 class="h2">Beyond Freshness.<br><em>Built on Trust.</em></h2>
-          <p class="diff__lede">At Carne &amp; Gusto, quality is not just about the chicken we deliver. It is about every step taken to maintain its freshness, safety and integrity.</p>
-        </div>
+    <!-- TRUST -->
+    <section class="trust" aria-label="Our promises">
+      <ul class="wrap trust__grid">
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span><b>Trusted quality</b>Batch level traceability</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.2 7l15.6 10M19.8 7L4.2 17M9 4l3 2 3-2M9 20l3-2 3 2"/></svg><span><b>Cold chain</b>Temperature controlled</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19C5 10 10 5 20 4c0 10-5 15-14 15z"/><path d="M5 19c3-4 6-7 10-9"/></svg><span><b>Hygienic processing</b>Designated clean areas</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/></svg><span><b>Food grade packing</b>Sealed for freshness</span></li>
+      </ul>
+    </section>
 
-        <ol class="diff__list">
-          <li data-reveal>
-            <span class="diff__n">01</span>
-            <h3>Temperature-Controlled Cold Chain</h3>
-            <p>We prioritise temperature management throughout processing, storage and dispatch. Our cold-chain practices are designed to maintain product freshness and minimise temperature fluctuations, ensuring our chicken remains properly chilled until dispatch.</p>
-          </li>
-          <li data-reveal>
-            <span class="diff__n">02</span>
-            <h3>Batch-Level Traceability</h3>
-            <p>Every production batch is identifiable and traceable through our internal batch records. From processing details to packaging and dispatch, we maintain records that support product identification, quality monitoring and accountability.</p>
-          </li>
-          <li data-reveal>
-            <span class="diff__n">03</span>
-            <h3>Hygienic Processing Standards</h3>
-            <p>Our processing facility follows structured hygiene practices, with designated processing areas and controlled handling procedures. Every stage is approached with food safety and product quality in mind.</p>
-          </li>
-          <li data-reveal>
-            <span class="diff__n">04</span>
-            <h3>Quality Checks at Every Stage</h3>
-            <p>We focus on maintaining consistency through production monitoring, packaging inspections and storage-temperature checks. Our aim is to deliver products that meet our quality expectations, batch after batch.</p>
-          </li>
-          <li data-reveal>
-            <span class="diff__n">05</span>
-            <h3>Freshness-Focused Packaging</h3>
-            <p>Our products are carefully packed using food-grade packaging solutions designed to protect product integrity, maintain hygiene and support chilled distribution.</p>
-          </li>
+    <!-- HOW IT WORKS -->
+    <section class="how" id="how">
+      <div class="wrap">
+        <div class="sec__head">
+          <div>
+            <p class="eyebrow">How it works</p>
+            <h2 class="h2">Order in under a minute</h2>
+          </div>
+        </div>
+        <ol class="steps">
+          <li data-reveal><span class="steps__n">1</span><h3>Pick your cut</h3><p>Choose a cut or combo and the pack size you need.</p></li>
+          <li data-reveal><span class="steps__n">2</span><h3>Choose a slot and drop a pin</h3><p>Select a delivery time, then set the pin at your gate so the rider finds you.</p></li>
+          <li data-reveal><span class="steps__n">3</span><h3>Pay and track</h3><p>Pay securely online and follow your order with a live tracking link.</p></li>
         </ol>
-        <p class="diff__sign" data-reveal>Carne &amp; Gusto — <em>Freshness In Every Cut.</em></p>
       </div>
     </section>
 
-    <!-- 6 · AVAILABILITY -->
-    <section class="where" id="availability" data-theme="light">
+    <!-- TAGLINE -->
+    <section class="tagline" id="story">
+      <div class="wrap">
+        <p class="eyebrow">Our story</p>
+        <p class="tagline__text" id="manifesto">Every cut handled with care. Every standard upheld. Because excellence is never accidental.</p>
+        <p class="tagline__sign">Carne &amp; Gusto. Simply superior.</p>
+      </div>
+    </section>
+
+    <!-- QUALITY -->
+    <section class="diff" id="difference">
+      <div class="wrap">
+        <div class="sec__head">
+          <div>
+            <p class="eyebrow">Our difference</p>
+            <h2 class="h2">Beyond freshness, built on trust</h2>
+          </div>
+          <p class="sec__note">Quality is not just the chicken we deliver. It is every step taken to keep it fresh, safe and consistent.</p>
+        </div>
+        <ul class="diff__grid">
+          <li data-reveal><h3>Temperature controlled cold chain</h3><p>Temperature is managed through processing, storage and dispatch, so chicken stays properly chilled until it leaves us.</p></li>
+          <li data-reveal><h3>Batch level traceability</h3><p>Every production batch is identifiable through our internal records, from processing to packaging and dispatch.</p></li>
+          <li data-reveal><h3>Hygienic processing</h3><p>Designated processing areas and controlled handling, with food safety in mind at every stage.</p></li>
+          <li data-reveal><h3>Quality checks at every stage</h3><p>Production monitoring, packaging inspections and storage temperature checks, batch after batch.</p></li>
+          <li data-reveal><h3>Freshness focused packaging</h3><p>Food grade packaging that protects the product, keeps it hygienic and supports chilled delivery.</p></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- AVAILABILITY -->
+    <section class="where" id="availability">
       <div class="wrap where__grid">
         <div class="where__copy">
-          <p class="eyebrow">Availability</p>
-          <h2 class="h2">Accessibility</h2>
-          <p class="where__lede">Now serving five neighbourhoods in Bengaluru, all within 3 km of our kitchen, so every order arrives fresh in its slot.</p>
+          <p class="eyebrow">Delivery areas</p>
+          <h2 class="h2">We deliver within 3 km of our kitchen</h2>
+          <p class="sec__note">Five neighbourhoods in Bengaluru, close enough that every order arrives fresh in its slot. Checkout tells you straight away if your pin is inside the area.</p>
           <ul class="hoods" id="hoods">
-            <li><span class="hood" data-hood="haralur">Haralur</span></li>
-            <li><span class="hood" data-hood="kasavanhalli">Kasavanhalli</span></li>
-            <li><span class="hood" data-hood="hsr">HSR Layout</span></li>
-            <li><span class="hood" data-hood="eastwood">Eastwood Township</span></li>
-            <li><span class="hood" data-hood="ambalipura">Ambalipura</span></li>
+            <li><span class="hood" data-hood="haralur" tabindex="0">Haralur</span></li>
+            <li><span class="hood" data-hood="kasavanhalli" tabindex="0">Kasavanhalli</span></li>
+            <li><span class="hood" data-hood="hsr" tabindex="0">HSR Layout</span></li>
+            <li><span class="hood" data-hood="eastwood" tabindex="0">Eastwood Township</span></li>
+            <li><span class="hood" data-hood="ambalipura" tabindex="0">Ambalipura</span></li>
           </ul>
-          <a class="btn btn--lg where__cta" href="#range">Get to know our products <span aria-hidden="true">→</span></a>
         </div>
 
         <figure class="schematic">
@@ -305,14 +305,32 @@
       </div>
     </section>
 
-    <!-- 7 · CONTACT -->
-    <section class="contact" id="contact" data-theme="dark">
+    <!-- FAQ -->
+    <section class="faq" id="faq">
+      <div class="wrap faq__grid">
+        <div>
+          <p class="eyebrow">FAQ</p>
+          <h2 class="h2">Questions, answered</h2>
+          <p class="sec__note">Something else on your mind? <a href="#contact">Send us a note.</a></p>
+        </div>
+        <div class="faq__list">
+          <details><summary>Where do you deliver?</summary><p>Within 3 km of our kitchen: HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura in Bengaluru. When you drop your pin at checkout, we tell you right away whether it is inside the delivery area.</p></details>
+          <details><summary>How much is delivery?</summary><p>Delivery is free on every order.</p></details>
+          <details><summary>How do delivery slots work?</summary><p>At checkout you pick a day and a time slot. Each slot takes a limited number of orders, so popular times can fill up. Book early to get the slot you want.</p></details>
+          <details><summary>How do I get the first order discount?</summary><p>Enter your mobile number at checkout. Your first 5 orders of ₹299 or more get ₹30 off automatically.</p></details>
+          <details><summary>How do I pay?</summary><p>You pay online at checkout through our secure payment partner, Cashfree. Your order is confirmed once the payment goes through.</p></details>
+          <details><summary>Can I track my order?</summary><p>Yes. After payment you get a tracking link that shows when your order is being prepared and when it is on the way. The latest one also appears as Track order at the top of this page on the same device.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="contact" id="contact">
       <div class="wrap contact__grid">
         <div class="contact__copy">
           <p class="eyebrow">Contact</p>
-          <h2 class="h2">Have Something in Mind?<br><em>Let’s Talk.</em></h2>
-          <p class="contact__lede">Whether it is a question about our cuts, a collaboration, or bringing Carne &amp; Gusto to your own shelf — send us a note and we will come back to you.</p>
-
+          <h2 class="h2">Have something in mind? Let’s talk.</h2>
+          <p class="sec__note">A question about our cuts, a collaboration, or bringing Carne &amp; Gusto to your own shelf. Send us a note and we will come back to you.</p>
           <dl class="reach">
             <div><dt>Phone</dt><dd data-contact="phone">To be added</dd></div>
             <div><dt>Email</dt><dd data-contact="email">To be added</dd></div>
@@ -320,19 +338,21 @@
           </dl>
         </div>
 
-        <form class="form" id="form" novalidate>
-          <div class="field">
-            <label for="f-name">Full Name <b aria-hidden="true">*</b></label>
-            <input id="f-name" name="name" type="text" autocomplete="name" required>
-            <span class="err" data-err="name"></span>
+        <form class="form card" id="form" novalidate>
+          <div class="form__row">
+            <div class="field">
+              <label for="f-name">Full name <b aria-hidden="true">*</b></label>
+              <input id="f-name" name="name" type="text" autocomplete="name" required>
+              <span class="err" data-err="name"></span>
+            </div>
+            <div class="field">
+              <label for="f-email">Email <b aria-hidden="true">*</b></label>
+              <input id="f-email" name="email" type="email" autocomplete="email" required>
+              <span class="err" data-err="email"></span>
+            </div>
           </div>
           <div class="field">
-            <label for="f-email">Email <b aria-hidden="true">*</b></label>
-            <input id="f-email" name="email" type="email" autocomplete="email" required>
-            <span class="err" data-err="email"></span>
-          </div>
-          <div class="field">
-            <label for="f-phone">Phone Number <small>optional</small></label>
+            <label for="f-phone">Phone number <small>optional</small></label>
             <input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel">
             <span class="err" data-err="phone"></span>
           </div>
@@ -341,31 +361,29 @@
             <textarea id="f-msg" name="message" rows="4" required></textarea>
             <span class="err" data-err="message"></span>
           </div>
-          <button class="btn btn--gold btn--lg" type="submit">Send message <span aria-hidden="true">→</span></button>
+          <button class="btn btn--lg" type="submit">Send message</button>
           <p class="form__status" id="formStatus" role="status" aria-live="polite"></p>
         </form>
       </div>
     </section>
   </main>
 
-  <footer class="foot" data-theme="dark">
+  <footer class="foot">
     <div class="wrap">
-      <p class="foot__word" aria-label="Carne &amp; Gusto">Carne <i>&amp;</i> Gusto</p>
-      <p class="foot__script">Simply superior.</p>
       <div class="foot__cols">
         <div class="foot__about">
-          <p class="foot__tag">Good Food. Thoughtfully Crafted.</p>
-          <p>A fresh chicken brand from Bengaluru.</p>
+          <p class="foot__word">Carne <i>&amp;</i> Gusto</p>
+          <p>Good food. Thoughtfully crafted.<br>A fresh chicken brand from Bengaluru.</p>
         </div>
         <nav class="foot__col" aria-label="Footer">
-          <h4>Navigate</h4>
-          <a href="#top">Home</a><a href="#story">Our Story</a><a href="#range">Products</a><a href="#difference">Our Difference</a><a href="#availability">Availability</a><a href="#contact">Contact</a>
+          <h4>Shop</h4>
+          <a href="#shop">Fresh cuts</a><a href="#combos">Combos</a><a href="#how">How it works</a><a href="#availability">Delivery areas</a><a href="#faq">FAQ</a>
         </nav>
         <div class="foot__col">
           <h4>Contact</h4>
-          <p>Email — <span data-contact="email">To be added</span></p>
-          <p>Phone — <span data-contact="phone">To be added</span></p>
-          <p>Serving — Bengaluru</p>
+          <p><span data-contact="email">To be added</span></p>
+          <p><span data-contact="phone">To be added</span></p>
+          <p>Bengaluru, India</p>
         </div>
         <div class="foot__col">
           <h4>Follow</h4>
@@ -376,89 +394,137 @@
     </div>
   </footer>
 
+  <!-- mobile: the way to order is always one tap away -->
+  <div class="dock" id="dock" aria-hidden="true">
+    <p><b>Fresh chicken from ₹149</b><span>Free delivery in your slot</span></p>
+    <a class="btn" href="#shop" tabindex="-1">Shop now</a>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <dialog class="loc" id="loc" aria-labelledby="locTitle">
+    <div class="loc__in">
+      <header class="loc__head">
+        <div>
+          <h2 class="loc__title" id="locTitle">Where should we deliver?</h2>
+          <p class="loc__sub">We’ll check that your address is inside our delivery zone.</p>
+        </div>
+        <button class="buy__x" type="button" data-loc-close aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </header>
+      <button class="loc__gps" id="locGps" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/><path d="M12 1.5V4M12 20v2.5M1.5 12H4M20 12h2.5"/></svg>
+        <span><b>Use my current location</b><small>Fastest: uses your phone’s GPS</small></span>
+      </button>
+      <p class="loc__or"><span>or search</span></p>
+      <div class="loc__search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input id="locQ" type="search" role="combobox" aria-expanded="false" aria-controls="locList" aria-autocomplete="list" aria-label="Search for your area" placeholder="Search area, street or apartment" autocomplete="off" enterkeyhint="search">
+      </div>
+      <ul class="loc__list" id="locList" role="listbox" aria-label="Matching places"></ul>
+      <p class="loc__status" id="locStatus" role="status" aria-live="polite"></p>
+      <p class="loc__foot">Search by <span id="locProvider">OpenStreetMap</span></p>
+    </div>
+  </dialog>
 
   <dialog class="buy" id="buy" aria-labelledby="buyTitle">
     <form class="buy__form" id="buyForm" novalidate>
       <header class="buy__head">
         <div>
+          <p class="buy__kicker">Checkout</p>
           <p class="buy__item" id="buyTitle">Checkout</p>
           <p class="buy__pack" id="buyPack"></p>
         </div>
-        <button class="buy__x" type="button" data-buy-close aria-label="Close checkout">×</button>
+        <button class="buy__x" type="button" data-buy-close aria-label="Close checkout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
       </header>
 
-      <div class="packs" id="buyPacks" role="radiogroup" aria-label="Pack size" hidden></div>
-
-      <div class="buy__qty">
-        <span>Quantity</span>
-        <div class="qty">
-          <button type="button" data-qty="-1" aria-label="One less">−</button>
-          <output id="buyQty" aria-live="polite">1</output>
-          <button type="button" data-qty="1" aria-label="One more">+</button>
+      <section class="buy__sec">
+        <h3 class="buy__step">Your order</h3>
+        <div class="packs" id="buyPacks" role="radiogroup" aria-label="Pack size" hidden></div>
+        <div class="buy__qty">
+          <span>Quantity</span>
+          <div class="qty">
+            <button type="button" data-qty="-1" aria-label="One less">−</button>
+            <output id="buyQty" aria-live="polite">1</output>
+            <button type="button" data-qty="1" aria-label="One more">+</button>
+          </div>
         </div>
-      </div>
+      </section>
 
-      <h3 class="buy__step">Delivery slot</h3>
-      <div class="days" id="buyDays" role="radiogroup" aria-label="Delivery day"></div>
-      <div class="slots" id="buySlots" role="radiogroup" aria-label="Delivery time"></div>
-      <span class="err" data-berr="slot"></span>
+      <section class="buy__sec">
+        <h3 class="buy__step">Delivery slot</h3>
+        <div class="days" id="buyDays" role="radiogroup" aria-label="Delivery day"></div>
+        <div class="slots" id="buySlots" role="radiogroup" aria-label="Delivery time"></div>
+        <span class="err" data-berr="slot"></span>
+      </section>
 
-      <h3 class="buy__step">Contact</h3>
-      <div class="buy__row">
+      <section class="buy__sec">
+        <h3 class="buy__step">Contact</h3>
+        <div class="buy__row">
+          <div class="field">
+            <label for="b-name">Name <b aria-hidden="true">*</b></label>
+            <input id="b-name" name="name" type="text" autocomplete="name" required maxlength="80">
+            <span class="err" data-berr="name"></span>
+          </div>
+          <div class="field">
+            <label for="b-phone">Mobile <b aria-hidden="true">*</b></label>
+            <input id="b-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="98765 43210">
+            <span class="err" data-berr="phone"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="buy__sec">
+        <h3 class="buy__step">Delivery location</h3>
+        <p class="buy__hint" id="buyLocHint">Tap “Use my location”, then drag the pin to your exact gate so our rider finds you.</p>
+        <div class="buy__mapwrap">
+          <div class="buy__map" id="buyMap" role="application" aria-label="Map: tap or drag the pin to your delivery spot"></div>
+          <button class="buy__locate" type="button" id="buyLocate">◎ Use my location</button>
+        </div>
+        <span class="err" data-berr="pin"></span>
+      </section>
+
+      <section class="buy__sec">
+        <h3 class="buy__step">Address</h3>
         <div class="field">
-          <label for="b-name">Name <b aria-hidden="true">*</b></label>
-          <input id="b-name" name="name" type="text" autocomplete="name" required maxlength="80">
-          <span class="err" data-berr="name"></span>
+          <label for="b-house">Flat / house no. and building <b aria-hidden="true">*</b></label>
+          <input id="b-house" name="house" type="text" autocomplete="address-line1" required maxlength="120" placeholder="e.g. 3B, Lakeview Apartments">
+          <span class="err" data-berr="house"></span>
         </div>
         <div class="field">
-          <label for="b-phone">Mobile <b aria-hidden="true">*</b></label>
-          <input id="b-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="98765 43210">
-          <span class="err" data-berr="phone"></span>
+          <label for="b-street">Street and area <b aria-hidden="true">*</b></label>
+          <input id="b-street" name="street" type="text" autocomplete="address-line2" required maxlength="160">
+          <span class="err" data-berr="street"></span>
         </div>
-      </div>
-
-      <h3 class="buy__step">Delivery location</h3>
-      <p class="buy__hint" id="buyLocHint">Tap “Use my location”, then drag the pin to your exact gate so our rider finds you.</p>
-      <div class="buy__mapwrap">
-        <div class="buy__map" id="buyMap" role="application" aria-label="Map: tap or drag the pin to your delivery spot"></div>
-        <button class="buy__locate" type="button" id="buyLocate">◎ Use my location</button>
-      </div>
-      <span class="err" data-berr="pin"></span>
-
-      <h3 class="buy__step">Address</h3>
-      <div class="field">
-        <label for="b-house">Flat / House no. &amp; building <b aria-hidden="true">*</b></label>
-        <input id="b-house" name="house" type="text" autocomplete="address-line1" required maxlength="120" placeholder="e.g. 3B, Lakeview Apartments">
-        <span class="err" data-berr="house"></span>
-      </div>
-      <div class="field">
-        <label for="b-street">Street &amp; area <b aria-hidden="true">*</b></label>
-        <input id="b-street" name="street" type="text" autocomplete="address-line2" required maxlength="160">
-        <span class="err" data-berr="street"></span>
-      </div>
-      <div class="buy__row">
-        <div class="field">
-          <label for="b-landmark">Landmark <small>optional</small></label>
-          <input id="b-landmark" name="landmark" type="text" maxlength="120" placeholder="Near…">
+        <div class="buy__row">
+          <div class="field">
+            <label for="b-landmark">Landmark <small>optional</small></label>
+            <input id="b-landmark" name="landmark" type="text" maxlength="120" placeholder="Near…">
+          </div>
+          <div class="field">
+            <label for="b-pincode">Pincode <b aria-hidden="true">*</b></label>
+            <input id="b-pincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" required maxlength="6">
+            <span class="err" data-berr="pincode"></span>
+          </div>
         </div>
         <div class="field">
-          <label for="b-pincode">Pincode <b aria-hidden="true">*</b></label>
-          <input id="b-pincode" name="pincode" type="text" inputmode="numeric" autocomplete="postal-code" required maxlength="6">
-          <span class="err" data-berr="pincode"></span>
+          <label for="b-note">Note for the rider <small>optional</small></label>
+          <input id="b-note" name="note" type="text" maxlength="300" placeholder="e.g. Call when you reach the gate">
         </div>
-      </div>
-      <div class="field">
-        <label for="b-note">Note for the rider <small>optional</small></label>
-        <input id="b-note" name="note" type="text" maxlength="300" placeholder="e.g. Call when you reach the gate">
-      </div>
+      </section>
 
-      <dl class="buy__sum" id="buySum"></dl>
-      <p class="buy__offer" id="buyOffer"></p>
+      <section class="buy__sec buy__bill">
+        <h3 class="buy__step">Bill summary</h3>
+        <dl class="buy__sum" id="buySum"></dl>
+        <p class="buy__offer" id="buyOffer"></p>
+      </section>
 
       <footer class="buy__foot">
-        <p class="buy__total">Total <b id="buyTotal">₹0</b></p>
-        <button class="btn btn--gold" type="submit" id="buyPay">Pay securely <span aria-hidden="true">→</span></button>
+        <p class="buy__total">To pay <b id="buyTotal">₹0</b></p>
+        <button class="btn btn--lg" type="submit" id="buyPay">Pay securely <span aria-hidden="true">→</span></button>
       </footer>
       <p class="buy__status" id="buyStatus" role="alert"></p>
     </form>
@@ -466,7 +532,7 @@
     <div class="buy__done" id="buyDone" hidden>
       <p class="buy__item" id="buyDoneTitle">Order confirmed</p>
       <p id="buyDoneText"></p>
-      <a class="btn btn--gold" id="buyTrack" href="#" hidden>Track your order <span aria-hidden="true">→</span></a>
+      <a class="btn" id="buyTrack" href="#" hidden>Track your order <span aria-hidden="true">→</span></a>
       <button class="buy__cancel" type="button" data-buy-close>Close</button>
     </div>
   </dialog>

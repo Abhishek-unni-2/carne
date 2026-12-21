@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { initLocation, savedLocation } from './location.js';
 
 const { gsap, ScrollTrigger } = window;
 const $ = (s, r = document) => r.querySelector(s);
@@ -14,6 +15,8 @@ function say(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toast.classList.remove('is-on'), 3200);
 }
+
+initLocation({ say });
 
 $$('[data-contact="email"]').forEach((el) => {
   if (CONFIG.email) el.innerHTML = `<a href="mailto:${CONFIG.email}">${CONFIG.email}</a>`; else el.classList.add('is-pending');
@@ -35,92 +38,92 @@ $$('[data-social]').forEach((a) => {
 /* ───────── motion ───────── */
 gsap.registerPlugin(ScrollTrigger);
 
-// nav colour follows the section underneath it
+// header gets a hairline + shadow once the page scrolls under it
 const nav = $('#nav');
-$$('[data-theme]').forEach((sec) => {
-  if (sec === nav) return;
-  ScrollTrigger.create({
-    trigger: sec, start: 'top 40px', end: 'bottom 40px',
-    onToggle: (s) => { if (s.isActive) nav.dataset.theme = sec.dataset.theme; },
+new IntersectionObserver(([e]) => nav.classList.toggle('is-stuck', !e.isIntersecting), { rootMargin: '-80px 0px 0px 0px' })
+  .observe($('.intro'));
+
+// highlight the nav link for the section on screen
+const navLinks = $$('.nav__links a');
+const navObs = new IntersectionObserver((entries) => {
+  entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    navLinks.forEach((a) => a.classList.toggle('is-current', a.getAttribute('href') === `#${e.target.id}`));
   });
-});
+}, { rootMargin: '-45% 0px -50% 0px' });
+navLinks.forEach((a) => { const s = $(a.getAttribute('href')); if (s) navObs.observe(s); });
 
-// hero intro
-const intro = gsap.timeline({ paused: true, defaults: { ease: 'power4.out' } });
-intro
-  .from('.nav', { yPercent: -100, opacity: 0, duration: 0.9 }, 0.2)
-  .from('.hero__bg', { opacity: 0, duration: 1.6, ease: 'power2.out' }, 0.2)
-  .from('.hero__eyebrow', { y: 20, opacity: 0, duration: 0.8 }, 0.35)
-  .from('.hero__title .ln > span', { yPercent: 115, duration: 1.3, stagger: 0.14 }, 0.4)
-  .from('.hero__lede', { y: 24, opacity: 0, duration: 1 }, 0.95)
-  .from('.hero__cta > *', { y: 20, opacity: 0, duration: 0.8, stagger: 0.1 }, 1.1)
-  .from('.hero__foot > *', { y: 18, opacity: 0, duration: 0.9, stagger: 0.1 }, 1.1);
+// mobile order dock: the products are at the top, so it appears once you've scrolled past them
+(function dock() {
+  const el = $('#dock');
+  let past = false;
+  const set = () => {
+    const on = past && !document.documentElement.classList.contains('loc-out');
+    el.classList.toggle('is-on', on);
+    el.setAttribute('aria-hidden', String(!on));
+    $('a', el).tabIndex = on ? 0 : -1;
+  };
+  new IntersectionObserver(([e]) => { past = !e.isIntersecting && e.boundingClientRect.top < 0; set(); }).observe($('.trust'));
+})();
 
-
-// generic reveals
+// generic reveals: rise 32px and fade in, once
 ScrollTrigger.batch('[data-reveal]', {
-  start: 'top 88%', once: true,
-  onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 1, ease: 'power3.out', stagger: 0.12, overwrite: true }),
+  start: 'top 90%', once: true,
+  onEnter: (els) => gsap.to(els, { opacity: 1, y: 0, duration: 0.7, ease: 'expo.out', stagger: 0.08, overwrite: true }),
 });
 
-// belief — manifesto words light up as you read
+// tagline: words light up one by one as you scroll
 const manifesto = $('#manifesto');
 (function splitWords(root) {
-  const walk = (node) => {
-    if (node.nodeType === 3) {
-      const frag = document.createDocumentFragment();
-      node.textContent.split(/(\s+)/).forEach((tok) => {
-        if (!tok) return;
-        if (/^\s+$/.test(tok)) { frag.append(' '); return; }
-        const s = document.createElement('span');
-        s.className = 'w'; s.textContent = tok; frag.append(s);
-      });
-      node.replaceWith(frag);
-    } else if (node.nodeType === 1) [...node.childNodes].forEach(walk);
-  };
-  [...root.childNodes].forEach(walk);
+  const words = root.textContent.trim().split(/\s+/);
+  root.textContent = '';
+  words.forEach((w, i) => {
+    const s = document.createElement('span');
+    s.className = 'w'; s.textContent = w;
+    root.append(s, i < words.length - 1 ? ' ' : '');
+  });
 })(manifesto);
 if (!reduced) {
-  gsap.fromTo($$('.w', manifesto), { opacity: 0.14 }, {
+  gsap.fromTo($$('.w', manifesto), { opacity: 0.3 }, {
     opacity: 1, ease: 'none', stagger: 0.5,
-    scrollTrigger: { trigger: manifesto, start: 'top 78%', end: 'bottom 55%', scrub: 0.4 },
+    scrollTrigger: { trigger: manifesto, start: 'top 80%', end: 'bottom 50%', scrub: 0.4 },
   });
 }
 
-/* ── range: three panels, one open at a time ── */
-const cuts = $$('.cut');
-const wide = matchMedia('(min-width: 900px)');
-let openCut = 0;
-function openPanel(i) {
-  openCut = i;
-  cuts.forEach((c, n) => c.classList.toggle('is-active', n === i));
-}
-cuts.forEach((c, i) => {
-  c.addEventListener('pointerenter', () => wide.matches && openPanel(i));
-  c.addEventListener('focusin', () => openPanel(i));
-  c.addEventListener('click', () => openPanel(i));
+/* ── product cards: pick a pack size right on the card ── */
+const inr = (n) => `₹${n.toLocaleString('en-IN')}`;
+$$('.product').forEach((card) => {
+  const btn = $('[data-buy]', card);
+  const packs = JSON.parse(btn.dataset.packs);
+  const box = $('.product__packs', card);
+  const price = $('.product__price', card);
+  const pick = (id) => {
+    const p = packs.find((x) => x.id === id) || packs[0];
+    card.dataset.pick = p.id;
+    price.innerHTML = `${inr(p.price)}<small>${p.label}</small>`;
+    $$('.pack', box).forEach((b) => b.setAttribute('aria-checked', String(b.dataset.id === p.id)));
+  };
+  box.innerHTML = packs.map((p) => `<button type="button" role="radio" class="pack${packs.length < 2 ? ' pack--only' : ''}" data-id="${p.id}" aria-checked="false">${p.label}</button>`).join('');
+  $$('.pack', box).forEach((b) => b.addEventListener('click', () => pick(b.dataset.id)));
+  pick(packs[0].id);
 });
-gsap.from('.cut', {
-  y: 70, opacity: 0, duration: 1.1, ease: 'power3.out', stagger: 0.1,
-  scrollTrigger: { trigger: '#cuts', start: 'top 82%', once: true },
-});
+
+/* ── track order: the latest order placed on this device ── */
+try {
+  const last = JSON.parse(localStorage.getItem('cg_orders') || '[]').find((o) => o.token);
+  if (last) { const t = $('#navTrack'); t.href = `/track?t=${encodeURIComponent(last.token)}`; t.hidden = false; }
+} catch { /* private mode */ }
 
 /* ── availability: route draws itself, list and map talk to each other ── */
 const route = $('#route');
-const len = route.getTotalLength();
-gsap.set(route, { strokeDasharray: '6 8' });
 if (!reduced) {
   gsap.from('.sch__node', {
-    scale: 0, transformOrigin: 'center', transformBox: 'fill-box', opacity: 0, duration: 0.7, ease: 'back.out(2)', stagger: 0.22,
+    scale: 0, transformOrigin: 'center', transformBox: 'fill-box', opacity: 0, duration: 0.7, ease: 'back.out(2)', stagger: 0.18,
     scrollTrigger: { trigger: '.schematic', start: 'top 75%', once: true },
   });
   gsap.from(route, {
     opacity: 0, duration: 1.4, ease: 'power2.out',
     scrollTrigger: { trigger: '.schematic', start: 'top 75%', once: true },
-  });
-  gsap.from('.hoods li', {
-    y: 30, opacity: 0, duration: 0.9, stagger: 0.1, ease: 'power3.out',
-    scrollTrigger: { trigger: '.hoods', start: 'top 85%', once: true },
   });
 }
 const hot = (id, on) => {
@@ -133,14 +136,6 @@ $$('[data-hood]').forEach((el) => {
   el.addEventListener('focus', () => hot(id, true));
   el.addEventListener('blur', () => hot(id, false));
 });
-
-/* ── footer wordmark ── */
-if (!reduced) {
-  gsap.from('.foot__word', {
-    yPercent: 40, opacity: 0, duration: 1.3, ease: 'power4.out',
-    scrollTrigger: { trigger: '.foot', start: 'top 85%', once: true },
-  });
-}
 
 /* ───────── contact form ───────── */
 const form = $('#form');
@@ -213,19 +208,38 @@ function distanceKm(lat1, lng1, lat2, lng2) {
   const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
-const outsideArea = (p) => Boolean(area && p && distanceKm(area.lat, area.lng, p.lat, p.lng) > area.radius_km);
-const OUTSIDE_MSG = () => `Sorry, we don’t deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen: HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura.`;
+// Ray casting on a GeoJSON MultiPolygon ([lng, lat]); a point inside a hole is outside. The server re-checks with turf.
+function inRing(ring, x, y) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const inZone = (zone, p) => zone.coordinates.some(([outer, ...holes]) => inRing(outer, p.lng, p.lat) && !holes.some((h) => inRing(h, p.lng, p.lat)));
+const outsideArea = (p) => {
+  if (!p) return false;
+  if (zones.length) return !zones.some((z) => inZone(z.zone, p));
+  return Boolean(area && distanceKm(area.lat, area.lng, p.lat, p.lng) > area.radius_km);
+};
+const AREAS = 'HSR Layout, Haralur, Kasavanhalli, Eastwood Township and Ambalipura';
+const OUTSIDE_MSG = () => (zones.length
+  ? `Sorry, we don’t deliver to this location yet. Move the pin inside the shaded zone. We deliver in ${AREAS}.`
+  : `Sorry, we don’t deliver to this location yet. We currently deliver within ${area.radius_km} km of our kitchen: ${AREAS}.`);
 
 // Shade the delivery circle on the checkout map once both the map and the area are known.
 function drawArea() {
-  if (!map || !area || areaCircle) return;
-  areaCircle = window.L.circle([area.lat, area.lng], {
-    radius: area.radius_km * 1000, color: '#c7a35f', weight: 2, dashArray: '6 6', fillColor: '#c7a35f', fillOpacity: 0.08, interactive: false,
-  }).addTo(map);
+  if (!map || areaCircle || (!area && !zones.length)) return;
+  const style = { color: '#2f6b45', weight: 2, dashArray: '6 6', fillColor: '#2f6b45', fillOpacity: 0.08, interactive: false };
+  areaCircle = zones.length
+    ? window.L.geoJSON({ type: 'FeatureCollection', features: zones.map((z) => ({ type: 'Feature', properties: {}, geometry: z.zone })) }, { style }).addTo(map)
+    : window.L.circle([area.lat, area.lng], { radius: area.radius_km * 1000, ...style }).addTo(map);
   if (!pin) map.fitBounds(areaCircle.getBounds(), { padding: [10, 10] });
 }
 let cart = null;                     // { product, title, packs: [{ id, label, price }], pack, qty }
 let area = null;                     // delivery circle from the server: { lat, lng, radius_km }
+let zones = [];                      // or, once the owner uploads them, hub polygons: [{ id, name, zone: MultiPolygon }]
 let priced = null;                   // last quote from the server: { subtotal, discount, delivery_fee, total, offer }
 let areaCircle;
 let pin = null;                      // { lat, lng, accuracy }
@@ -458,6 +472,7 @@ async function loadSlots() {
     const data = await r.json();
     slotDays = data.days || [];
     area = data.area || null;
+    zones = data.zones || [];
     drawArea();
     if (pin) checkPin();
   } catch { slotDays = []; }
@@ -490,6 +505,12 @@ function openCheckout(next) {
       if (!pin && saved.lat) pin = { lat: saved.lat, lng: saved.lng, accuracy: null };
     }
   } catch { /* ignore */ }
+  // First order: start the pin where the customer said they are in "Deliver to"
+  const here = savedLocation();
+  if (!pin && here?.isLocationServiceable) {
+    pin = { lat: here.latitude, lng: here.longitude, accuracy: null };
+    $('#buyLocHint').textContent = `Pin set to ${here.locality || 'your chosen location'}. Drag it to your exact gate so our rider finds you.`;
+  }
   buyDialog.showModal();
   slotDays = [];
   renderSlots();
@@ -583,10 +604,10 @@ buyForm.addEventListener('submit', async (e) => {
 $$('[data-buy]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const card = btn.closest('.cut');
+    const card = btn.closest('.product');
     const packs = JSON.parse(btn.dataset.packs);
-    const title = btn.dataset.title || $('.cut__name', card)?.textContent || 'Checkout';
-    openCheckout({ product: btn.dataset.buy, title, packs, pack: packs[0].id, qty: 1 });
+    const title = btn.dataset.title || $('.product__name', card)?.textContent || 'Checkout';
+    openCheckout({ product: btn.dataset.buy, title, packs, pack: card?.dataset.pick || packs[0].id, qty: 1 });
   });
 });
 
@@ -601,13 +622,13 @@ $$('[data-buy]').forEach((btn) => {
 
 // in-page links: smooth scroll handled here (CSS smooth-scroll breaks ScrollTrigger's measurements)
 $$('a[href^="#"]').forEach((a) => {
-  const id = a.getAttribute('href');
-  if (id.length < 2) return;
   a.addEventListener('click', (e) => {
+    const id = a.getAttribute('href');
+    if (e.defaultPrevented || id.length < 2) return;
     const target = $(id);
-    if (!target) return;
+    if (!target || target.hidden) return;
     e.preventDefault();
-    const y = target.getBoundingClientRect().top + window.scrollY - (id === '#top' ? 0 : 0);
+    const y = id === '#top' ? 0 : target.getBoundingClientRect().top + window.scrollY - $('#nav').offsetHeight - 8;
     window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
     history.replaceState(null, '', id);
   });
@@ -615,91 +636,6 @@ $$('a[href^="#"]').forEach((a) => {
 
 // images change layout height as they arrive; re-measure once everything's in
 addEventListener('load', () => ScrollTrigger.refresh());
-
-/* ───────── loader ───────── */
-(function loader() {
-  const el = $('#loader');
-  const root = document.documentElement;
-  const done = () => { root.classList.remove('is-loading'); el.remove(); intro.play(); ScrollTrigger.refresh(); };
-  if (reduced) { done(); intro.progress(1); return; }
-
-  const ring = $('#loaderRing');
-  const stage = $('#loaderStage');
-  const NAME = 'CARNE & GUSTO';
-  const n = NAME.length, mid = (n - 1) / 2;
-  const SLOT = 0.52;                       // em of arc per letter, kept constant while the ring unrolls
-  const letters = [...NAME].map((ch) => {
-    const s = document.createElement('span');
-    s.className = 'loader__l';
-    s.textContent = ch === ' ' ? '\u00a0' : ch;
-    ring.append(s);
-    return s;
-  });
-  const small = matchMedia('(max-width:899px)').matches;
-
-  // s.spin: ring rotation · s.step: degrees between letters (360/n = closed ring, small = flat name)
-  // s.grow: ring scale-in · s.out: fly-past exit
-  const s = { spin: small ? 360 : 540, step: 360 / n, grow: 0, out: 0 };
-  const render = () => {
-    const rad = (s.step * Math.PI) / 180;
-    const R = SLOT / rad;
-    ring.style.transform = `translateZ(${-R * s.grow}em) rotateX(${7 * s.grow}deg) rotateY(${s.spin}deg) scale(${0.3 + 0.7 * s.grow})`;
-    letters.forEach((el, i) => {
-      const a = (i - mid) * s.step;
-      const world = ((a + s.spin) * Math.PI) / 180;
-      const face = Math.cos(world);                       // 1 = facing us, -1 = facing away
-      const dist = Math.abs(i - mid) / mid;               // 0 centre … 1 edges
-      const o = Math.min(1, Math.max(0, s.out * 1.6 - (1 - dist) * 0.6));
-      const op = (face > 0 ? 0.55 + 0.45 * face : 0.16 + 0.1 * (1 + face)) * s.grow * (1 - o);
-      el.style.opacity = op.toFixed(3);
-      el.style.transform = `translate(-50%,-50%) rotateY(${a}deg) translateZ(${R}em) translateZ(${o * 700}px)`;
-    });
-  };
-  render();
-  gsap.ticker.add(render);
-
-  // 1 · the ring spins up out of the dark, then slows
-  const tl = gsap.timeline();
-  tl.to('.loader__glow', { opacity: 1, duration: 1.4, ease: 'power2.out' }, 0)
-    .to(s, { grow: 1, duration: 1.2, ease: 'power3.out' }, 0.1)
-    .to(s, { spin: 0, duration: 2.7, ease: 'power3.out' }, 0.1)
-    // 2 · the ring unrolls into a flat, readable name
-    .to(s, { step: small ? 7 : 5, duration: 1.5, ease: 'power3.inOut' }, 1.5);
-
-  // gentle pointer parallax
-  const tiltX = gsap.quickTo(stage, 'rotationX', { duration: 0.8, ease: 'power3.out' });
-  const tiltY = gsap.quickTo(stage, 'rotationY', { duration: 0.8, ease: 'power3.out' });
-  const onMove = (e) => { tiltY((e.clientX / innerWidth - 0.5) * 10); tiltX(-(e.clientY / innerHeight - 0.5) * 7); };
-  addEventListener('pointermove', onMove);
-
-  const entered = new Promise((r) => gsap.delayedCall(3.2, r));
-  const loaded = new Promise((r) => (document.readyState === 'complete' ? r() : addEventListener('load', r, { once: true })));
-  const ready = Promise.all([loaded, document.fonts ? document.fonts.ready : Promise.resolve(), entered]);
-  const failsafe = new Promise((r) => setTimeout(r, 8000));
-
-  Promise.race([ready, failsafe]).then(() => {
-    // 3 · letters rush past the camera from the centre out, then the curtain lifts
-    removeEventListener('pointermove', onMove);
-    gsap.timeline({ delay: 0.35 })
-      .to(s, { step: s.step, spin: 0, grow: 1, out: 1, duration: 0.95, ease: 'power3.in' })
-      .to('.loader__glow, .loader__floor', { opacity: 0, duration: 0.5 }, '<')
-      .to(el, { yPercent: -100, duration: 1, ease: 'power4.inOut', onComplete: () => { gsap.ticker.remove(render); done(); } }, '-=0.3');
-  });
-})();
-
-
-/* ───────── hero: rotating background photos ───────── */
-(function heroBg() {
-  const imgs = $$('#heroBg img');
-  if (reduced || imgs.length < 2) return;
-  let i = 0;
-  setInterval(() => {
-    imgs[i].classList.remove('is-on');
-    i = (i + 1) % imgs.length;
-    imgs[i].classList.add('is-on');
-  }, 5500);
-})();
-
 
 /* ───────── mobile menu ───────── */
 (function menu() {
