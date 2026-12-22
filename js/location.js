@@ -81,8 +81,8 @@ export function initLocation({ say = () => {}, offer = Promise.resolve(false) } 
     render([]);
     setStatus('');
     dialog.showModal();
-    // Phones: don't pop the keyboard over the "use my location" button
-    if (matchMedia('(hover: hover)').matches) input.focus();
+    // Only wide screens with a mouse: phones would pop the keyboard, and narrow windows would hide the offer poster
+    if (matchMedia('(hover: hover) and (min-width: 761px)').matches) input.focus();
   }
   $$('[data-loc-open]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); open(); }));
   $$('[data-loc-close]', dialog).forEach((b) => b.addEventListener('click', () => dialog.close()));
