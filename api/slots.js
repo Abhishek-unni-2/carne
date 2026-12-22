@@ -4,7 +4,7 @@
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
 //                    { area: { lat, lng, radius_km } | null }          → delivery circle around the kitchen (null = no limit)
 // /api/slots?offers  (kept in this file: the Vercel Hobby plan allows at most 12 functions)
-//   GET (public)     → { first_order_gift: { active, min_subtotal, name, pack } }   for the offer poster and checkout
+//   GET (public)     → { first_order_gift: { active, min_subtotal, name, pack }, radius_km }   offer poster, checkout, page text
 //   PATCH (owner)    { first_order_gift: boolean }                                   → switch the gift on or off
 import { route, fail, send, readJson, serviceArea, query, OFFERS } from './_lib.js';
 import { db } from './_db.js';
@@ -27,7 +27,10 @@ const limit = (v) => {
 export default route({
   async GET(req, res) {
     const sql = await db();
-    if (query(req).has('offers')) return send(res, 200, { first_order_gift: gift(await giftActive(sql)) });
+    if (query(req).has('offers')) {
+      const [active, area] = await Promise.all([giftActive(sql), serviceArea(sql)]);
+      return send(res, 200, { first_order_gift: gift(active), radius_km: area?.radius_km ?? null });
+    }
     // Active hub zones replace the kitchen circle; checkout draws whichever applies.
     const [area, days, hubs] = await Promise.all([serviceArea(sql), availability(sql), activeHubs(sql)]);
     const zones = hubs.map((h) => ({ id: h.id, name: h.name, zone: h.zone }));
