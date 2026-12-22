@@ -57,10 +57,10 @@ export function initLocation({ say = () => {}, offer = Promise.resolve(false) } 
     const out = Boolean(r && !r.isLocationServiceable);
     root.classList.toggle('loc-out', out);
     $('#nosvc').hidden = !out;
-    $('#shop').hidden = out;
-    $('#combos').hidden = out;
-    $('.intro__tabs').hidden = out;
-    if (out) {
+    if (out && r.reason === 'not_set_up') {
+      $('#nosvcTitle').textContent = 'Online orders open soon';
+      $('#nosvcMsg').textContent = 'We are setting up our delivery area. Have a look at what we make below, and check back shortly to order.';
+    } else if (out) {
       $('#nosvcTitle').textContent = `We don’t deliver to ${r.locality || r.city || 'this location'} yet`;
       $('#nosvcMsg').textContent = 'We’re a small kitchen and keep deliveries short so your order arrives fresh. Try another address, or browse what we make below.';
     }
