@@ -369,7 +369,7 @@ html.menu-open .menu li:nth-child(4) a{transition-delay:.18s}html.menu-open .men
 .locbtn .locbtn__chev{width:16px;height:16px;color:var(--muted);transition:transform .3s var(--ease)}
 .locbtn:hover .locbtn__chev{transform:translateY(2px)}
 .locbtn__txt{display:grid;min-width:0}
-.locbtn__txt small{font:500 12px/16px var(--f);color:var(--muted)}
+.locbtn__txt small{font:500 12px/16px var(--f);color:var(--muted);white-space:nowrap}
 .locbtn__txt b{font:600 14px/20px var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .locbtn.is-out svg:first-child{color:var(--danger)}
 .loc-checking .locbtn__txt b{color:var(--muted)}

@@ -16,6 +16,8 @@ function say(msg) {
   toastTimer = setTimeout(() => toast.classList.remove('is-on'), 3200);
 }
 
+// the location result shows/hides sections, so scroll animations must re-measure or they never start
+document.addEventListener('cg:location', () => requestAnimationFrame(() => ScrollTrigger.refresh()));
 initLocation({ say, offer: loadOffer() });
 
 $$('[data-contact="email"]').forEach((el) => {
@@ -616,6 +618,12 @@ buyForm.addEventListener('submit', async (e) => {
 $$('[data-buy]').forEach((btn) => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
+    const here = savedLocation();
+    if (here && !here.isLocationServiceable) {
+      say(here.reason === 'not_set_up' ? 'Online orders open soon. Please check back shortly.' : `We don’t deliver to ${here.locality || 'that address'}. Try another address.`);
+      if (here.reason !== 'not_set_up') $('#locBtn').click();
+      return;
+    }
     const card = btn.closest('.product');
     const packs = JSON.parse(btn.dataset.packs);
     const title = btn.dataset.title || $('.product__name', card)?.textContent || 'Checkout';

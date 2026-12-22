@@ -2,7 +2,7 @@
 // Body: { lat, lng, placeId?, locality?, city?, state? }  (place fields come from /api/places; if locality is
 // missing, e.g. after "Use current location", the server looks the point up.)
 // → { stage: 'success' | 'not_serviceable', latitude, longitude, locality, placeId, state, city, cityId,
-//     hubId, hubName, kmlId, isLocationServiceable, message }
+//     hubId, hubName, kmlId, isLocationServiceable, reason: null | 'outside_area' | 'not_set_up', message }
 import { route, send, readJson, fail, text } from './_lib.js';
 import { db } from './_db.js';
 import { locate, citySlug } from './_zones.js';
@@ -25,7 +25,7 @@ export default route({
     }
 
     const sql = await db();
-    const { serviceable, hub, area } = await locate(sql, lat, lng);
+    const { serviceable, hub, area, mode } = await locate(sql, lat, lng);
     const city = hub?.city || place.city || '';
     const where = place.locality || city || 'this location';
     send(res, 200, {
@@ -41,8 +41,11 @@ export default route({
       hubName: hub?.name ?? null,
       kmlId: hub?.kml_id ?? null,
       isLocationServiceable: serviceable,
+      reason: serviceable ? null : mode === 'unset' ? 'not_set_up' : 'outside_area',
       message: serviceable
         ? `Great news, we deliver to ${where}.`
+        : mode === 'unset'
+        ? 'Online orders open soon. We are setting up our delivery area, so please check back shortly.'
         : `Sorry, we don't deliver to ${where}. We deliver within ${area?.radius_km ?? 3} km of our Haralur unit: ${AREAS}.`,
     });
   },
