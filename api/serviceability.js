@@ -46,7 +46,7 @@ export default route({
         ? `Great news, we deliver to ${where}.`
         : mode === 'unset'
         ? 'Online orders open soon. We are setting up our delivery area, so please check back shortly.'
-        : `Sorry, we don't deliver to ${where}. We deliver within ${area?.radius_km ?? 3} km of our Haralur unit: ${AREAS}.`,
+        : `Sorry, we don't deliver to ${where}. We deliver within ${area?.radius_km} km of our Haralur unit: ${AREAS}.`,
     });
   },
 });

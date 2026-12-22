@@ -679,6 +679,7 @@ function loadOffer() {
   return fetch('/api/slots?offers', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
     .then((o) => {
+      if (o?.radius_km) $$('[data-km]').forEach((el) => { el.textContent = String(o.radius_km); });
       if (!o?.first_order_gift?.active) return false;
       $$('[data-gift]').forEach((el) => { el.hidden = false; });
       try { return JSON.parse(localStorage.getItem('cg_orders') || '[]').length === 0; } catch { return true; }

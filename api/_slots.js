@@ -8,7 +8,7 @@ export const SLOT_IDS = SLOTS.map((s) => s.id);
 export const slotLabel = (id) => SLOTS.find((s) => s.id === id)?.label || id;
 
 export const DAYS_AHEAD = 3;      // today + 2 more days
-export const CUTOFF_HOURS = 4;    // a slot stops taking orders this long before it starts (kitchen prep time)
+export const CUTOFF_HOURS = 1;    // a slot stops taking orders this long before it starts (kitchen prep time)
 export const HOLD_MINUTES = 20;   // an unpaid checkout holds its place this long (= Cashfree order expiry)
 export const DEFAULT_CAPACITY = 30;
 
