@@ -47,7 +47,8 @@ function mapsRoute(stops) {
 }
 const wa = (phone, msg = '') => `https://wa.me/91${phone}${msg ? `?text=${encodeURIComponent(msg)}` : ''}`;
 const itemsText = (o) => o.items.map((i) => `${i.name} ${i.pack} × ${i.qty}`).join(', ');
-const address = (o) => [o.house, o.street, o.landmark && `Near ${o.landmark}`, o.pincode].filter(Boolean).join(', ');
+const near = (l) => (/^near\b/i.test(String(l).trim()) ? String(l).trim() : `Near ${String(l).trim()}`);
+const address = (o) => [o.house, o.street, o.landmark && near(o.landmark), o.pincode].filter(Boolean).join(', ');
 const trackUrl = (o) => `${location.origin}/track?t=${o.track_token}`;
 
 function tripMessage(trip, stops) {
@@ -339,7 +340,7 @@ function renderDrawer(o) {
 
     <section class="block">
       <h3>Delivery address</h3>
-      <p>${esc(o.house)}<br>${esc(o.street)}${o.landmark ? `<br>Near ${esc(o.landmark)}` : ''}<br>${esc(o.pincode)}</p>
+      <p>${esc(o.house)}<br>${esc(o.street)}${o.landmark ? `<br>${esc(near(o.landmark))}` : ''}<br>${esc(o.pincode)}</p>
       <p class="muted">Pin ${o.lat.toFixed(5)}, ${o.lng.toFixed(5)}${acc}</p>
       ${o.delivery_note ? `<p class="note">“${esc(o.delivery_note)}”</p>` : ''}
     </section>
@@ -349,7 +350,7 @@ function renderDrawer(o) {
       <ul class="items">${o.items.map((i) => `<li><span>${esc(i.name)} · ${esc(i.pack)} × ${i.qty}</span><b>${i.free ? 'Free' : rupees(i.price * i.qty)}</b></li>`).join('')}
         ${o.discount ? `<li><span>First-order discount</span><b>−${rupees(o.discount)}</b></li>` : ''}
         ${o.delivery_fee ? `<li><span>Delivery</span><b>${rupees(o.delivery_fee)}</b></li>` : ''}
-        <li class="items__total"><span>Total paid ${o.payment_method ? `(${esc(o.payment_method.replace(/_/g, ' '))})` : ''}</span><b>${rupees(o.amount)}</b></li></ul>
+        <li class="items__total"><span>${o.status === 'pending' || !o.paid_at ? 'Total (not paid)' : `Total paid ${o.payment_method ? `(${esc(o.payment_method.replace(/_/g, ' '))})` : ''}`}</span><b>${rupees(o.amount)}</b></li></ul>
     </section>
 
     <section class="block">
@@ -916,7 +917,7 @@ function riderTrip(t) {
         <div class="rstop__body">
           ${isNext ? '<span class="rstop__tag">Next stop</span>' : ''}
           <p class="rcard__who"><b>${esc(o.customer_name)}</b></p>
-          <p>${esc(o.house)}, ${esc(o.street)}${o.landmark ? `<br>Near ${esc(o.landmark)}` : ''} · ${esc(o.pincode)}</p>
+          <p>${esc(o.house)}, ${esc(o.street)}${o.landmark ? `<br>${esc(near(o.landmark))}` : ''} · ${esc(o.pincode)}</p>
           ${o.delivery_note ? `<p class="note">“${esc(o.delivery_note)}”</p>` : ''}
           <p class="muted">${esc(itemsText(o))} · paid online</p>
           <div class="actions actions--big">
