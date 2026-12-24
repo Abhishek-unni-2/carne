@@ -246,7 +246,57 @@ input:focus,select:focus{outline:0;border-color:var(--gold-2);box-shadow:0 0 0 3
 .hubform h3{margin:0;font-size:1rem}
 .hubform__row{display:grid;grid-template-columns:2fr 1.4fr 1.4fr;gap:.6rem}
 @media (max-width:40rem){.hubform__row{grid-template-columns:1fr}}
+
+/* products and offers */
+.poffers{display:grid;gap:1rem;margin-bottom:1rem}
+.poffer{display:grid;gap:.6rem;padding-top:1rem;border-top:1px solid var(--line)}
+.poffers h2 + .poffer{padding-top:0;border-top:0}
+.poffer__on{display:flex;gap:.8rem;align-items:flex-start;cursor:pointer;font-weight:400;color:var(--ink)}
+.poffer__on input{width:1.3rem;height:1.3rem;min-height:0;margin-top:.15rem;flex:none;accent-color:var(--green)}
+.poffer__on span{display:grid;gap:.15rem}
+.poffer__row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem}
+@media (max-width:40rem){.poffer__row{grid-template-columns:1fr}}
+.poffer__say{margin:0;font-size:.9rem;font-weight:600;color:var(--green-3)}
+.plist__head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.6rem 1rem}
+.plist__head .actions{margin-top:0}
+.plist{display:grid;margin-top:.6rem}
+.prow{display:grid;grid-template-columns:3.5rem minmax(0,1fr) auto;gap:.8rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--line)}
+.prow.is-off .prow__img,.prow.is-off .prow__info{opacity:.55}
+.prow__img{width:3.5rem;height:3.5rem;border-radius:.6rem;overflow:hidden;background:var(--ivory-2)}
+.prow__img img{width:100%;height:100%;object-fit:cover;display:block}
+.prow__info{display:grid;gap:.15rem;min-width:0}
+.prow__tags{display:flex;flex-wrap:wrap;gap:.3rem}
+.prow__tags:empty{display:none}
+.chip{display:inline-block;padding:.1rem .5rem;border-radius:999px;background:var(--ivory-2);color:var(--ink-soft);font-size:.72rem;font-weight:700}
+.chip--off{background:#eee;color:#666}
+.chip--out{background:#f6dcd6;color:var(--red)}
+.chip--gold{background:var(--gold);color:var(--green)}
+.prow__ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:.4rem}
+.prow__sold{grid-auto-flow:column;align-items:center;gap:.35rem;font-weight:600;cursor:pointer;margin:0 .3rem}
+.prow__sold input{width:auto;min-height:0;accent-color:var(--red)}
+@media (max-width:40rem){.prow{grid-template-columns:3.5rem minmax(0,1fr)}.prow__ctl{grid-column:1 / -1;justify-content:flex-start}}
+.pform{gap:.8rem}
+.pform__photo{display:grid;grid-template-columns:7rem 1fr;gap:.8rem;align-items:center}
+.pform__img{width:7rem;height:7rem;border-radius:var(--r);overflow:hidden;background:var(--ivory-2);display:grid;place-items:center;color:var(--ink-soft);font-size:.82rem}
+.pform__img img{width:100%;height:100%;object-fit:cover}
+.pform__pick{display:grid;gap:.3rem}
+.pform__set{border:1px solid var(--line);border-radius:var(--r);padding:.8rem;margin:0;display:grid;gap:.6rem;background:#fff}
+.pform__set legend{font-weight:700;font-size:.85rem;padding:0 .3rem}
+.pform__set .link{justify-self:start}
+.pform__rows{display:grid;gap:.5rem}
+.pform__row{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 2rem;gap:.5rem;align-items:end}
+.pform__row .ic{height:2.6rem;width:2rem}
+.pform__check{grid-auto-flow:column;justify-content:start;align-items:center;gap:.5rem;font-weight:600;color:var(--ink);cursor:pointer}
+.pform__check input{width:1.2rem;height:1.2rem;min-height:0;accent-color:var(--green)}
 .offerbox{margin-bottom:1rem}
 .offerbox__row{display:flex;gap:.8rem;align-items:flex-start;cursor:pointer;font-weight:400;color:var(--ink)}
 .offerbox__row input{width:1.3rem;height:1.3rem;min-height:0;margin-top:.15rem;flex:none;accent-color:var(--green)}
 .offerbox__row span{display:grid;gap:.2rem}
+
+/* phones: four tabs don't fit next to the logo, so they get their own row */
+@media (max-width:40rem){
+  .top{flex-wrap:wrap;row-gap:.4rem}
+  .top__tabs{order:3;flex:1 0 100%;overflow-x:auto;scrollbar-width:none;margin:0 -.3rem}
+  .top__tabs::-webkit-scrollbar{display:none}
+  .top__tabs button{flex:none}
+}

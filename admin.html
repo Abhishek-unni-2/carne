@@ -17,6 +17,7 @@
     <nav class="top__tabs" id="tabs" hidden>
       <button type="button" data-tab="orders" aria-current="page">Orders</button>
       <button type="button" data-tab="dispatch">Dispatch</button>
+      <button type="button" data-tab="products">Products</button>
       <button type="button" data-tab="riders">Riders</button>
     </nav>
     <div class="top__me" id="me" hidden>
@@ -70,13 +71,6 @@
       </div>
       <div class="slottabs" id="dSlots" role="tablist" aria-label="Slot"></div>
       <div class="slotbar card" id="dSlotBar"></div>
-      <div class="card offerbox">
-        <label class="offerbox__row">
-          <input type="checkbox" id="giftOn" disabled>
-          <span><b>Free 450 g Curry Cut on a customer’s first order above ₹299</b>
-            <small class="muted">While on, the site shows the welcome offer pop-up and adds the free pack to each new customer’s first order. Turn it off when the promotion ends. The ₹30 off first 5 orders is not affected.</small></span>
-        </label>
-      </div>
       <details class="card areabox" id="hubBox">
         <summary><b>Delivery zones</b> <span class="muted" id="hubSummary"></span></summary>
         <div class="areabox__body">
@@ -119,6 +113,45 @@
       </div>
     </section>
 
+    <!-- owner: products and offers -->
+    <section id="ownerProducts" hidden>
+      <div class="card poffers">
+        <h2>Offers</h2>
+        <form class="poffer" id="foForm" novalidate>
+          <label class="poffer__on"><input type="checkbox" name="active">
+            <span><b>Discount on a customer’s first orders</b><small class="muted">Checked by mobile number. Taken off automatically at checkout.</small></span></label>
+          <div class="poffer__row">
+            <label>Discount (₹) <input name="discount" type="number" min="1" step="1" inputmode="numeric" required></label>
+            <label>For their first … orders <input name="count" type="number" min="1" max="100" step="1" inputmode="numeric" required></label>
+            <label>Minimum order (₹) <input name="min_subtotal" type="number" min="0" step="1" inputmode="numeric" required></label>
+          </div>
+          <p class="poffer__say" id="foSay"></p>
+          <div class="actions"><button class="btn" type="submit">Save discount</button></div>
+        </form>
+        <form class="poffer" id="giftForm" novalidate>
+          <label class="poffer__on"><input type="checkbox" name="active">
+            <span><b>Free gift on the very first order</b><small class="muted">A free pack added to a new customer’s first order, on top of the discount. While it is on, the website shows the offer to new visitors.</small></span></label>
+          <div class="poffer__row">
+            <label>Free product <select name="product"></select></label>
+            <label>Pack <select name="pack"></select></label>
+            <label>Minimum order (₹) <input name="min_subtotal" type="number" min="0" step="1" inputmode="numeric" required></label>
+          </div>
+          <p class="poffer__say" id="giftSay"></p>
+          <div class="actions"><button class="btn" type="submit">Save gift</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="plist__head">
+          <div><h2>Products</h2><p class="muted">Shown on the website in this order. Changes go live straight away.</p></div>
+          <div class="actions">
+            <button class="btn" type="button" id="addCut">+ Add product</button>
+            <button class="btn btn--ghost" type="button" id="addCombo">+ Add combo</button>
+          </div>
+        </div>
+        <div class="plist" id="plist"><p class="empty">Loading…</p></div>
+      </div>
+    </section>
+
     <!-- owner: riders -->
     <section id="ownerRiders" hidden>
       <div class="split">
@@ -148,6 +181,46 @@
   <!-- order detail (owner) -->
   <dialog class="drawer" id="drawer" aria-labelledby="dTitle">
     <div class="drawer__inner" id="drawerBody"></div>
+  </dialog>
+
+  <!-- add / edit a product (owner) -->
+  <dialog class="drawer" id="pEdit" aria-labelledby="pTitle">
+    <form class="drawer__inner pform" id="pForm" novalidate>
+      <div class="drawer__head">
+        <h2 id="pTitle">Add product</h2>
+        <button type="button" class="x" data-pclose aria-label="Close">×</button>
+      </div>
+      <div class="pform__photo">
+        <div class="pform__img" id="pImg"></div>
+        <div class="pform__pick">
+          <label>Photo <input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+          <p class="muted">Square photos look best. Big photos are made smaller automatically.</p>
+          <button type="button" class="link" id="pNoPhoto" hidden>Remove photo</button>
+        </div>
+      </div>
+      <label>Name <input name="name" maxlength="60" required placeholder="e.g. Chicken Mince"></label>
+      <label>Short description <input name="description" maxlength="160" placeholder="e.g. Fine mince for keema and kebabs."></label>
+      <label>Label on the photo (optional) <input name="badge" maxlength="24" placeholder="e.g. Bestseller, New, Best value"></label>
+      <fieldset class="pform__set" id="pPacks">
+        <legend>Pack sizes and prices</legend>
+        <div class="pform__rows" id="pPackRows"></div>
+        <button type="button" class="link" id="pAddPack">+ Add a pack size</button>
+      </fieldset>
+      <fieldset class="pform__set" id="pItems">
+        <legend>What’s in the combo</legend>
+        <div class="pform__rows" id="pItemRows"></div>
+        <button type="button" class="link" id="pAddItem">+ Add an item</button>
+        <label>Combo price (₹) <input name="price" type="number" min="1" step="1" inputmode="numeric"></label>
+        <p class="poffer__say" id="pComboSay"></p>
+      </fieldset>
+      <label class="pform__check"><input type="checkbox" name="active"> Show on the website</label>
+      <label class="pform__check"><input type="checkbox" name="sold_out"> Sold out: shown, but customers can’t order it</label>
+      <p class="error" id="pErr" role="alert"></p>
+      <div class="actions">
+        <button class="btn" type="submit">Save</button>
+        <button type="button" class="link danger" id="pDelete">Delete product</button>
+      </div>
+    </form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

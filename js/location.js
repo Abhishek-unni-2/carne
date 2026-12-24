@@ -70,8 +70,9 @@ export function initLocation({ say = () => {}, offer = Promise.resolve(false) } 
   /* ── modal ── */
   // The first-order offer poster sits inside this picker, so a new customer sees one screen, not two.
   offer.then((on) => {
-    dialog.classList.toggle('has-offer', on);
-    $('.loc__offer', dialog).hidden = !on;
+    const poster = on && $('.loc__offer', dialog).dataset.match !== '0';
+    dialog.classList.toggle('has-offer', poster);
+    $('.loc__offer', dialog).hidden = !poster;
     $('.loc__gift', dialog).hidden = !on;
   });
 

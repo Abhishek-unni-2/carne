@@ -1,36 +1,33 @@
-// Payment confirmation shared by verify-payment, the Cashfree webhook and the admin "recheck".
+// Pricing (offers from /admin → Products) and payment confirmation, shared by checkout, /api/track, the webhook and the admin "recheck".
 import { cashfree, OFFERS } from './_lib.js';
+import { getOffers } from './_catalog.js';
 
-// Is the first-order gift switched on? Default on until the owner turns it off.
-export async function giftActive(sql) {
-  const [row] = await sql`select value from settings where key = 'first_order_gift'`;
-  return row?.value?.active !== false;
-}
 
 // What a customer pays for an items total. phone (optional) decides the first-orders discount and gift.
-export async function quote(sql, subtotal, phone) {
-  const f = OFFERS.firstOrders;
-  const g = OFFERS.firstOrderGift;
+export async function quote(sql, subtotal, phone, offers) {
+  const o = offers || await getOffers(sql);
+  const f = { ...o.first_orders, minSubtotal: o.first_orders.min_subtotal };
+  const g = { name: o.gift.name, label: o.gift.label, minSubtotal: o.gift.min_subtotal, product: o.gift.product, pack: o.gift.pack };
   let paidBefore = null;
   if (phone) {
     const [r] = await sql`select count(*)::int as n from orders where phone = ${phone} and status in ('paid','out_for_delivery','delivered')`;
     paidBefore = r.n;
   }
-  const eligible = paidBefore !== null && paidBefore < f.count;
+  const eligible = f.active && paidBefore !== null && paidBefore < f.count;
   const discount = eligible && subtotal >= f.minSubtotal ? f.discount : 0;
   const deliveryFee = subtotal >= OFFERS.freeDeliveryFrom ? 0 : OFFERS.deliveryFee;
-  const giftOn = await giftActive(sql);
+  const giftOn = o.gift.active;
   const firstOrder = paidBefore === 0;
   return {
     subtotal,
     discount,
     // { name, pack } when this order gets the free pack
-    gift: giftOn && firstOrder && subtotal >= g.minSubtotal ? { name: g.name, pack: g.label } : null,
+    gift: giftOn && firstOrder && subtotal >= g.minSubtotal ? { name: g.name, pack: g.label, product: g.product, pack_id: g.pack } : null,
     gift_offer: giftOn ? { first_order: paidBefore === null ? null : firstOrder, min_subtotal: g.minSubtotal, name: g.name, pack: g.label } : null,
     delivery_fee: deliveryFee,
     total: subtotal - discount + deliveryFee,
     // for the checkout's hints
-    offer: paidBefore === null ? null // no mobile number yet
+    offer: paidBefore === null || !f.active ? null // no mobile number yet, or the offer is off
       : { eligible, orders_left: eligible ? f.count - paidBefore : 0, min_subtotal: f.minSubtotal, amount: f.discount },
     free_delivery_from: OFFERS.freeDeliveryFrom,
   };

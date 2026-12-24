@@ -18,7 +18,7 @@ function say(msg) {
 
 // the location result shows/hides sections, so scroll animations must re-measure or they never start
 document.addEventListener('cg:location', () => requestAnimationFrame(() => ScrollTrigger.refresh()));
-initLocation({ say, offer: loadOffer() });
+initLocation({ say, offer: loadCatalog() });
 
 $$('[data-contact="email"]').forEach((el) => {
   if (CONFIG.email) el.innerHTML = `<a href="mailto:${CONFIG.email}">${CONFIG.email}</a>`; else el.classList.add('is-pending');
@@ -94,7 +94,7 @@ if (!reduced) {
 
 /* ── product cards: pick a pack size right on the card ── */
 const inr = (n) => `₹${n.toLocaleString('en-IN')}`;
-$$('.product').forEach((card) => {
+function initPacks(card) {
   const btn = $('[data-buy]', card);
   const packs = JSON.parse(btn.dataset.packs);
   const box = $('.product__packs', card);
@@ -108,7 +108,68 @@ $$('.product').forEach((card) => {
   box.innerHTML = packs.map((p) => `<button type="button" role="radio" class="pack${packs.length < 2 ? ' pack--only' : ''}" data-id="${p.id}" aria-checked="false">${p.label}</button>`).join('');
   $$('.pack', box).forEach((b) => b.addEventListener('click', () => pick(b.dataset.id)));
   pick(packs[0].id);
-});
+}
+$$('.product').forEach(initPacks);
+
+/* ── the catalogue from /admin → Products ──
+   The cards written into index.html are the fallback; once /api/catalog answers, both grids are redrawn
+   from it, so a price, product or offer the owner changes shows up without a code change. */
+const escHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let shopOffers = null; // { first_orders, gift } from the server, for the checkout hints
+const pic = (src, alt, w, h) => (src ? `<img src="${escHtml(src)}" width="${w}" height="${h}" loading="lazy" alt="${escHtml(alt)}">` : '');
+// the four starting cuts have small thumbnails for combo rows
+const thumb = (src) => (/^assets\/images\/(curry-cut|breast-boneless|boneless-thighs|wings)\.webp$/.test(src) ? src.replace('images/', 'images/thumb-') : src);
+const buyBtn = (p, title = '') => `<button class="btn" type="button" data-buy="${escHtml(p.id)}"${title ? ` data-title="${escHtml(title)}"` : ''} data-packs="${escHtml(JSON.stringify(p.packs))}"${p.sold_out ? ' disabled' : ''}>${p.sold_out ? 'Sold out' : 'Buy now'}</button>`;
+
+const cutCard = (p) => `<article class="product${p.sold_out ? ' is-soldout' : ''}">
+  <div class="product__img">${pic(p.image, p.image_alt || p.name, 1024, 1024)}${p.sold_out ? '<span class="tag tag--out">Sold out</span>' : p.badge ? `<span class="tag">${escHtml(p.badge)}</span>` : ''}</div>
+  <div class="product__body">
+    <h3 class="product__name">${escHtml(p.name)}</h3>
+    ${p.description ? `<p class="product__desc">${escHtml(p.description)}</p>` : ''}
+    <div class="product__packs" role="radiogroup" aria-label="Pack size for ${escHtml(p.name)}"></div>
+    <div class="product__foot"><p class="product__price"></p>${buyBtn(p)}</div>
+  </div>
+</article>`;
+
+const comboCard = (p) => `<article class="combo${p.badge ? ' combo--best' : ''}${p.sold_out ? ' is-soldout' : ''}">
+  <div class="combo__img">${p.image ? pic(p.image, p.image_alt || p.name, 800, 800)
+    : `<div class="combo__split">${p.items.slice(0, 2).map((i) => pic(i.image, i.name, 1024, 1024)).join('')}</div>`}${
+    p.sold_out ? '<span class="save">Sold out</span>' : p.save > 0 ? `<span class="save">Save ${inr(p.save)}</span>` : ''}${p.badge ? `<span class="combo__flag">${escHtml(p.badge)}</span>` : ''}</div>
+  <div class="combo__body">
+    <h3 class="combo__name">${escHtml(p.name)}</h3>
+    ${p.description ? `<p class="combo__line">${escHtml(p.description)}</p>` : ''}
+    <ul class="combo__items">${p.items.map((i) => `<li>${pic(thumb(i.image), '', 96, 96)}<span>${escHtml(i.name)}<b>${escHtml(i.label)}</b></span></li>`).join('')}</ul>
+    <div class="combo__foot"><p class="combo__price">${inr(p.packs[0].price)}${p.save > 0 ? ` <s>${inr(p.was)}</s>` : ''}</p>${buyBtn(p, p.name)}</div>
+  </div>
+</article>`;
+
+function renderShop(products) {
+  const cuts = products.filter((p) => p.kind !== 'combo');
+  const combos = products.filter((p) => p.kind === 'combo');
+  $('#cuts').innerHTML = cuts.map(cutCard).join('');
+  $('.combos__grid').innerHTML = combos.map(comboCard).join('');
+  $$('#cuts .product').forEach(initPacks);
+  const [tabCuts, tabCombos] = $$('.intro__tabs a span');
+  if (tabCuts) tabCuts.textContent = cuts.length;
+  if (tabCombos) tabCombos.textContent = combos.length;
+  $('#combos').classList.toggle('is-empty', !combos.length);
+  $$('.intro__tabs a[href="#combos"], #menu a[href="#combos"], .nav__links a[href="#combos"]').forEach((a) => { a.hidden = !combos.length; });
+}
+
+// Every offer sentence on the page has data-o slots, filled from what the owner set.
+function applyOffers(o) {
+  shopOffers = o;
+  const f = o.first_orders;
+  const g = o.gift;
+  const fill = (key, v) => $$(`[data-o="${key}"]`).forEach((el) => { el.textContent = v; });
+  $$('[data-fo]').forEach((el) => { el.hidden = !f; });
+  $$('[data-gift]').forEach((el) => { el.hidden = !g; });
+  if (f) { fill('fo-amt', inr(f.discount)); fill('fo-count', f.count); fill('fo-min', inr(f.min_subtotal)); }
+  if (g) { fill('gift', `${g.pack} ${g.name}`); fill('gift-name', g.name); fill('gift-min', inr(g.min_subtotal)); }
+  // the poster says "450 g Curry Cut … above ₹299": show it only while that is the offer
+  const poster = $('.loc__offer');
+  if (poster) poster.dataset.match = g && g.product === 'curry-cut' && g.pack_id === '450g' && g.min_subtotal === 299 ? '1' : '0';
+}
 
 /* ── track order: the latest order placed on this device ── */
 try {
@@ -398,8 +459,12 @@ function renderSum() {
   const o = q?.offer;
   const g = q?.gift_offer || (priced?.gift_offer ?? null);
   let hint = '';
-  if (!o) hint = g ? `New here? Enter your mobile number: a free ${g.pack} ${g.name} with your first order above ₹${g.min_subtotal}, plus ₹30 off your first 5 orders.`
-    : 'New here? Enter your mobile number: ₹30 off your first 5 orders of ₹299 or more.';
+  const fo = shopOffers ? shopOffers.first_orders : { discount: 30, count: 5, min_subtotal: 299 };
+  const typed = /^[6-9]\d{9}$/.test(buyForm.phone.value.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, ''));
+  if (!o && typed) hint = g?.first_order && !q?.gift ? `Add ${rupees(g.min_subtotal - subtotal)} more to get a free ${g.pack} ${g.name} with your first order.`
+    : q?.gift ? `Free ${q.gift.pack} ${q.gift.name} added.` : '';
+  else if (!o) hint = g ? `New here? Enter your mobile number: a free ${g.pack} ${g.name} with your first order above ₹${g.min_subtotal}${fo ? `, plus ₹${fo.discount} off your first ${fo.count} orders` : ''}.`
+    : fo ? `New here? Enter your mobile number: ₹${fo.discount} off your first ${fo.count} orders of ₹${fo.min_subtotal} or more.` : '';
   else if (g?.first_order && !q.gift) hint = `Add ${rupees(g.min_subtotal - subtotal)} more to get a free ${g.pack} ${g.name} with your first order.`;
   else if (o.eligible && !discount) hint = `Add ${rupees(o.min_subtotal - subtotal)} more to get ₹${o.amount} off (first-orders offer, ${o.orders_left} left).`;
   else if (o.eligible && discount) hint = `${q.gift ? `Free ${q.gift.pack} ${q.gift.name} added. ` : ''}₹${o.amount} off applied: ${o.orders_left === 1 ? 'this is your last discounted order' : `${o.orders_left - 1} more discounted orders after this one`}.`;
@@ -568,7 +633,7 @@ async function confirmPayment(orderId) {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(ORDERS) || '[]').find((o) => o.id === orderId) || null; } catch { /* ignore */ }
   try {
-    const r = await postJson('/api/verify-payment', { order_id: orderId });
+    const r = await postJson('/api/track', { order_id: orderId });
     if (r.paid) {
       showDone('Order confirmed', `Thank you! Order ${orderId} is paid${saved?.label ? ` and will arrive ${saved.label}` : ''}. Keep the tracking link to see when it’s on the way.`, saved?.token);
     }
@@ -615,20 +680,19 @@ buyForm.addEventListener('submit', async (e) => {
   } finally { pay.disabled = false; }
 });
 
-$$('[data-buy]').forEach((btn) => {
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    const here = savedLocation();
-    if (here && !here.isLocationServiceable) {
-      say(here.reason === 'not_set_up' ? 'Online orders open soon. Please check back shortly.' : `We don’t deliver to ${here.locality || 'that address'}. Try another address.`);
-      if (here.reason !== 'not_set_up') $('#locBtn').click();
-      return;
-    }
-    const card = btn.closest('.product');
-    const packs = JSON.parse(btn.dataset.packs);
-    const title = btn.dataset.title || $('.product__name', card)?.textContent || 'Checkout';
-    openCheckout({ product: btn.dataset.buy, title, packs, pack: card?.dataset.pick || packs[0].id, qty: 1 });
-  });
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-buy]');
+  if (!btn || btn.disabled) return;
+  const here = savedLocation();
+  if (here && !here.isLocationServiceable) {
+    say(here.reason === 'not_set_up' ? 'Online orders open soon. Please check back shortly.' : `We don’t deliver to ${here.locality || 'that address'}. Try another address.`);
+    if (here.reason !== 'not_set_up') $('#locBtn').click();
+    return;
+  }
+  const card = btn.closest('.product');
+  const packs = JSON.parse(btn.dataset.packs);
+  const title = btn.dataset.title || $('.product__name', card)?.textContent || 'Checkout';
+  openCheckout({ product: btn.dataset.buy, title, packs, pack: card?.dataset.pick || packs[0].id, qty: 1 });
 });
 
 // Back from a payment that left the page (return_url is /?cf_order=<id>#shop)
@@ -673,15 +737,18 @@ addEventListener('load', () => ScrollTrigger.refresh());
 })();
 
 /* ───────── welcome offer: free pack on the first order ───────── */
-// No separate pop-up: when the owner has the offer on and this device hasn't ordered yet, the poster is
-// shown inside the "Where should we deliver?" picker. Resolves true when it should be shown.
-function loadOffer() {
-  return fetch('/api/slots?offers', { cache: 'no-store' })
+// The catalogue and offers. No separate offer pop-up: when the gift is on and this device hasn't ordered yet,
+// it is shown inside the "Where should we deliver?" picker. Resolves true when it should be shown.
+function loadCatalog() {
+  return fetch('/api/catalog', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : null))
-    .then((o) => {
-      if (o?.radius_km) $$('[data-km]').forEach((el) => { el.textContent = String(o.radius_km); });
-      if (!o?.first_order_gift?.active) return false;
-      $$('[data-gift]').forEach((el) => { el.hidden = false; });
+    .then((c) => {
+      if (!c) return false;
+      if (Array.isArray(c.products) && c.products.length) renderShop(c.products);
+      if (c.radius_km) $$('[data-km]').forEach((el) => { el.textContent = String(c.radius_km); });
+      applyOffers(c.offers);
+      requestAnimationFrame(() => ScrollTrigger.refresh());
+      if (!c.offers.gift) return false;
       try { return JSON.parse(localStorage.getItem('cg_orders') || '[]').length === 0; } catch { return true; }
     })
     .catch(() => false);

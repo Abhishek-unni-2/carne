@@ -5,9 +5,10 @@
 // The order row is saved (status "pending") before the customer pays, so nothing is lost if they
 // close the tab mid-payment: the webhook or the admin's "recheck" can still mark it paid.
 import { randomBytes } from 'node:crypto';
-import { PRODUCTS, OFFERS, MAX_QTY, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
+import { MAX_QTY, route, fail, send, readJson, cleanPhone, text, origin, cashfree, cashfreeKeys } from './_lib.js';
 import { db } from './_db.js';
 import { quote } from './_orders.js';
+import { findPack } from './_catalog.js';
 import { locate } from './_zones.js';
 import { SLOT_IDS, HOLD_MINUTES, bookableDates, closesAt, capacities, slotLabel } from './_slots.js';
 
@@ -19,11 +20,8 @@ export default route({
     const { mode } = cashfreeKeys();
     const b = await readJson(req);
 
-    const product = PRODUCTS[b.product];
-    if (!product) throw fail(400, 'Unknown product.');
-    const packId = b.pack === undefined ? Object.keys(product.packs)[0] : String(b.pack);
-    const pack = product.packs[packId];
-    if (!pack) throw fail(400, 'Please choose a pack size.');
+    const { product, pack } = await findPack(await db(), String(b.product || ''), b.pack);
+    const packId = pack.id;
     const item = { name: product.name, pack: pack.label, price: pack.price };
     const qty = b.quantity === undefined ? 1 : Number(b.quantity);
     if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) throw fail(400, `Quantity must be between 1 and ${MAX_QTY}.`);
@@ -75,8 +73,8 @@ export default route({
     const price = await quote(sql, subtotal, phone);
     const amount = price.total;
     if (price.gift) {
-      const g = OFFERS.firstOrderGift;
-      items.push({ product: g.product, pack_id: g.pack, name: `${g.name} (free first-order gift)`, pack: g.label, price: 0, qty: 1, free: true });
+      const g = price.gift;
+      items.push({ product: g.product, pack_id: g.pack_id, name: `${g.name} (free first-order gift)`, pack: g.pack, price: 0, qty: 1, free: true });
     }
     const cap = (await capacities(sql, [slotDate])).caps[`${slotDate}|${slot}`];
     if (!(cap > 0)) throw fail(409, 'That slot is closed. Please pick another.');
