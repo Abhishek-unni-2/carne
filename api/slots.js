@@ -3,20 +3,17 @@
 //   PATCH (owner)    { defaults: { morning, midday, evening } }       → default limit per slot
 //                    { date, slot, capacity: number | null }          → limit for one day (0 = closed, null = back to default)
 //                    { area: { lat, lng, radius_km } | null }          → delivery circle around the kitchen (null = no limit)
-// /api/slots?offers  (kept in this file: the Vercel Hobby plan allows at most 12 functions)
+// /api/slots?offers  (old address, kept for pages cached before /api/catalog; the offers now live there)
 //   GET (public)     → { first_order_gift: { active, min_subtotal, name, pack }, radius_km }   offer poster, checkout, page text
 //   PATCH (owner)    { first_order_gift: boolean }                                   → switch the gift on or off
-import { route, fail, send, readJson, serviceArea, query, OFFERS } from './_lib.js';
+import { route, fail, send, readJson, serviceArea, query } from './_lib.js';
 import { db } from './_db.js';
 import { requireSession } from './_auth.js';
 import { activeHubs } from './_zones.js';
 import { SLOT_IDS, availability } from './_slots.js';
-import { giftActive } from './_orders.js';
+import { getOffers, checkOffers } from './_catalog.js';
 
-const gift = (active) => {
-  const g = OFFERS.firstOrderGift;
-  return { active, min_subtotal: g.minSubtotal, name: g.name, pack: g.label };
-};
+const gift = (o) => ({ active: o.gift.active, min_subtotal: o.gift.min_subtotal, name: o.gift.name, pack: o.gift.label });
 
 const limit = (v) => {
   const n = Number(v);
@@ -28,8 +25,8 @@ export default route({
   async GET(req, res) {
     const sql = await db();
     if (query(req).has('offers')) {
-      const [active, area] = await Promise.all([giftActive(sql), serviceArea(sql)]);
-      return send(res, 200, { first_order_gift: gift(active), radius_km: area?.radius_km ?? null });
+      const [o, area] = await Promise.all([getOffers(sql), serviceArea(sql)]);
+      return send(res, 200, { first_order_gift: gift(o), radius_km: area?.radius_km ?? null });
     }
     // Active hub zones replace the kitchen circle; checkout draws whichever applies.
     const [area, days, hubs] = await Promise.all([serviceArea(sql), availability(sql), activeHubs(sql)]);
@@ -43,9 +40,10 @@ export default route({
     const b = await readJson(req);
     if (query(req).has('offers')) {
       if (typeof b.first_order_gift !== 'boolean') throw fail(400, 'Say whether the first-order gift is on or off.');
-      await sql`insert into settings (key, value) values ('first_order_gift', ${JSON.stringify({ active: b.first_order_gift })}::jsonb)
+      const value = await checkOffers(sql, { gift: { active: b.first_order_gift } });
+      await sql`insert into settings (key, value) values ('offers', ${JSON.stringify(value)}::jsonb)
                 on conflict (key) do update set value = excluded.value`;
-      return send(res, 200, { first_order_gift: gift(b.first_order_gift) });
+      return send(res, 200, { first_order_gift: gift(await getOffers(sql)) });
     }
     if (b.area !== undefined) {
       if (b.area === null) {

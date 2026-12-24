@@ -1,4 +1,4 @@
-// Staff panel: owner (orders, dispatch board, riders) and delivery riders (their trips).
+// Staff panel: owner (orders, dispatch board, products and offers, riders) and delivery riders (their trips).
 // Everything customer-entered is escaped before it touches innerHTML.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -96,7 +96,7 @@ const pinIcon = (html = '', cls = '') => L().divIcon({ className: `pin ${cls}`, 
 /* ───────── session ───────── */
 let me = null;
 let pollTimer;
-const SECTIONS = ['login', 'ownerOrders', 'ownerDispatch', 'ownerRiders', 'riderView'];
+const SECTIONS = ['login', 'ownerOrders', 'ownerDispatch', 'ownerProducts', 'ownerRiders', 'riderView'];
 
 function showOnly(id) { SECTIONS.forEach((s) => { $(`#${s}`).hidden = s !== id; }); }
 
@@ -154,7 +154,8 @@ $('#logout').addEventListener('click', async () => {
 function openTab(tab) {
   $$('#tabs [data-tab]').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   if (tab === 'orders') { showOnly('ownerOrders'); loadOrders(); }
-  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); loadHubs(); loadOffers(); }
+  else if (tab === 'dispatch') { showOnly('ownerDispatch'); loadBoard({ fit: true }); loadHubs(); }
+  else if (tab === 'products') { showOnly('ownerProducts'); loadProducts(); }
   else { showOnly('ownerRiders'); loadRiders(); }
 }
 $$('#tabs [data-tab]').forEach((b) => b.addEventListener('click', () => openTab(b.dataset.tab)));
@@ -471,24 +472,6 @@ $('#areaSave').addEventListener('click', async () => {
     loadBoard();
   } catch (err) { say(err.message); }
 });
-/* ── offers: the owner switches the first-order gift on and off ── */
-async function loadOffers() {
-  try {
-    const { first_order_gift: g } = await api('/api/slots?offers');
-    $('#giftOn').checked = g.active;
-    $('#giftOn').disabled = false;
-  } catch (err) { say(err.message); }
-}
-$('#giftOn').addEventListener('change', async (e) => {
-  const on = e.target.checked;
-  e.target.disabled = true;
-  try {
-    await api('/api/slots?offers', { method: 'PATCH', body: { first_order_gift: on } });
-    say(on ? 'Free Curry Cut offer is on: new customers see the pop-up and get the pack.' : 'Free Curry Cut offer is off.');
-  } catch (err) { e.target.checked = !on; say(err.message); }
-  finally { e.target.disabled = false; }
-});
-
 /* ── delivery zones: hubs with uploaded polygons (GeoJSON / KML) ── */
 const hubs = { list: [], layer: null };
 const HUB_COLORS = ['#2f6b45', '#2563eb', '#db2777', '#d97706', '#7c3aed', '#0891b2'];
@@ -934,3 +917,299 @@ function riderTrip(t) {
 
 /* ───────── boot ───────── */
 api('/api/auth').then(start).catch(showLogin);
+
+/* ───────── owner: products and offers ───────── */
+// Everything here is saved through /api/catalog and goes live on the website straight away.
+const prod = { list: [], offers: null, editing: null, photo: undefined };
+const cuts = () => prod.list.filter((p) => p.kind === 'cut');
+const packText = (p) => (p.kind === 'combo'
+  ? `${rupees(p.packs[0].price)} · ${p.packs[0].label}${p.save > 0 ? ` · saves ${rupees(p.save)}` : ''}`
+  : p.packs.map((x) => `${x.label} ${rupees(x.price)}`).join(' · '));
+
+async function loadProducts() {
+  try {
+    const c = await api('/api/catalog?all=1');
+    prod.list = c.products;
+    prod.offers = c.offers;
+    renderProducts();
+    renderOffers();
+  } catch (err) { $('#plist').innerHTML = `<p class="empty">${esc(err.message)}</p>`; }
+}
+
+function renderProducts() {
+  const box = $('#plist');
+  if (!prod.list.length) { box.innerHTML = '<p class="empty">No products yet. Tap “Add product” to put your first one on the website.</p>'; return; }
+  box.innerHTML = prod.list.map((p, i) => `
+    <div class="prow${p.active ? '' : ' is-off'}" data-id="${esc(p.id)}">
+      <div class="prow__img">${p.image ? `<img src="${esc(p.image)}" alt="" loading="lazy">` : p.kind === 'combo' && p.items[0]?.image ? `<img src="${esc(p.items[0].image)}" alt="" loading="lazy">` : ''}</div>
+      <div class="prow__info">
+        <b>${esc(p.name)}</b>
+        <span class="prow__tags">${p.kind === 'combo' ? '<span class="chip">Combo</span>' : ''}${p.active ? '' : '<span class="chip chip--off">Hidden</span>'}${p.sold_out ? '<span class="chip chip--out">Sold out</span>' : ''}${p.badge ? `<span class="chip chip--gold">${esc(p.badge)}</span>` : ''}</span>
+        <span class="muted">${esc(packText(p))}</span>
+      </div>
+      <div class="prow__ctl">
+        <button type="button" class="ic" data-move="-1" aria-label="Move ${esc(p.name)} up"${i === 0 ? ' disabled' : ''}>↑</button>
+        <button type="button" class="ic" data-move="1" aria-label="Move ${esc(p.name)} down"${i === prod.list.length - 1 ? ' disabled' : ''}>↓</button>
+        <label class="prow__sold"><input type="checkbox" data-sold${p.sold_out ? ' checked' : ''}> Sold out</label>
+        <button type="button" class="btn btn--ghost" data-edit>Edit</button>
+      </div>
+    </div>`).join('');
+}
+
+$('#plist').addEventListener('click', async (e) => {
+  const row = e.target.closest('.prow');
+  if (!row) return;
+  const id = row.dataset.id;
+  if (e.target.closest('[data-edit]')) openEditor(prod.list.find((p) => p.id === id));
+  const mv = e.target.closest('[data-move]');
+  if (mv) {
+    const ids = prod.list.map((p) => p.id);
+    const i = ids.indexOf(id);
+    const j = i + Number(mv.dataset.move);
+    if (j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+    prod.list = ids.map((x) => prod.list.find((p) => p.id === x));
+    renderProducts();
+    try { await api('/api/catalog', { method: 'PATCH', body: { order: ids } }); } catch (err) { say(err.message); loadProducts(); }
+  }
+});
+$('#plist').addEventListener('change', async (e) => {
+  if (!e.target.matches('[data-sold]')) return;
+  const id = e.target.closest('.prow').dataset.id;
+  const on = e.target.checked;
+  e.target.disabled = true;
+  try {
+    await api('/api/catalog', { method: 'PATCH', body: { id, sold_out: on } });
+    say(on ? 'Marked sold out. Customers can see it but can’t order it.' : 'Back in stock. Customers can order it again.');
+    loadProducts();
+  } catch (err) { e.target.checked = !on; say(err.message); }
+  finally { e.target.disabled = false; }
+});
+
+/* ── offers ── */
+function renderOffers() {
+  const o = prod.offers;
+  const f = $('#foForm');
+  f.active.checked = o.first_orders.active;
+  f.discount.value = o.first_orders.discount;
+  f.count.value = o.first_orders.count;
+  f.min_subtotal.value = o.first_orders.min_subtotal;
+  const g = $('#giftForm');
+  g.active.checked = o.gift.active;
+  g.min_subtotal.value = o.gift.min_subtotal;
+  g.product.innerHTML = cuts().map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  g.product.value = o.gift.product;
+  giftPacks(o.gift.pack);
+  offerSay();
+}
+function giftPacks(pick) {
+  const g = $('#giftForm');
+  const p = cuts().find((x) => x.id === g.product.value) || cuts()[0];
+  g.pack.innerHTML = (p?.packs || []).map((x) => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('');
+  if (pick && p?.packs.some((x) => x.id === pick)) g.pack.value = pick;
+}
+function offerSay() {
+  const f = $('#foForm');
+  $('#foSay').textContent = f.active.checked
+    ? `Customers see: ₹${f.discount.value || 0} off their first ${f.count.value || 0} orders of ₹${f.min_subtotal.value || 0} or more.`
+    : 'Off: no first orders discount.';
+  const g = $('#giftForm');
+  const p = cuts().find((x) => x.id === g.product.value);
+  const pk = p?.packs.find((x) => x.id === g.pack.value);
+  $('#giftSay').textContent = g.active.checked && p
+    ? `Customers see: free ${pk?.label || ''} ${p.name} on their first order above ₹${g.min_subtotal.value || 0}.${p.sold_out ? ' It is sold out right now, so the gift is paused until it is back in stock.' : ''}`
+    : 'Off: no free gift.';
+}
+$('#giftForm').product.addEventListener('change', () => { giftPacks(); offerSay(); });
+['#foForm', '#giftForm'].forEach((s) => $(s).addEventListener('input', offerSay));
+
+async function saveOffers(e, body, msg) {
+  e.preventDefault();
+  const btn = $('button[type=submit]', e.target);
+  btn.disabled = true;
+  try {
+    const r = await api('/api/catalog', { method: 'PATCH', body: { offers: body } });
+    prod.offers = r.offers;
+    renderOffers();
+    say(msg);
+  } catch (err) { say(err.message); }
+  finally { btn.disabled = false; }
+}
+$('#foForm').addEventListener('submit', (e) => {
+  const f = e.target;
+  saveOffers(e, { first_orders: { active: f.active.checked, discount: Number(f.discount.value), count: Number(f.count.value), min_subtotal: Number(f.min_subtotal.value) } },
+    f.active.checked ? 'Discount saved. The website shows it now.' : 'Discount turned off.');
+});
+$('#giftForm').addEventListener('submit', (e) => {
+  const g = e.target;
+  saveOffers(e, { gift: { active: g.active.checked, product: g.product.value, pack: g.pack.value, min_subtotal: Number(g.min_subtotal.value) } },
+    g.active.checked ? 'Free gift saved. New customers see it now.' : 'Free gift turned off.');
+});
+
+/* ── add / edit a product ── */
+const pForm = $('#pForm');
+const pDialog = $('#pEdit');
+
+function packRow(p = {}) {
+  return `<div class="pform__row" data-id="${esc(p.id || '')}">
+    <label>Size <input data-k="label" maxlength="30" placeholder="e.g. 450 g" value="${esc(p.label || '')}"></label>
+    <label>Price (₹) <input data-k="price" type="number" min="1" step="1" inputmode="numeric" value="${esc(p.price ?? '')}"></label>
+    <button type="button" class="ic" data-rm aria-label="Remove this pack size">×</button>
+  </div>`;
+}
+function itemRow(it = {}) {
+  const list = cuts();
+  const cur = list.find((p) => p.id === it.product) || list[0];
+  return `<div class="pform__row">
+    <label>Product <select data-k="product">${list.map((p) => `<option value="${esc(p.id)}"${p.id === cur?.id ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
+    <label>Pack <select data-k="pack">${(cur?.packs || []).map((x) => `<option value="${esc(x.id)}"${x.id === it.pack ? ' selected' : ''}>${esc(x.label)} · ${rupees(x.price)}</option>`).join('')}</select></label>
+    <button type="button" class="ic" data-rm aria-label="Remove this item">×</button>
+  </div>`;
+}
+function comboSay() {
+  const was = $$('#pItemRows .pform__row').reduce((s, r) => {
+    const p = cuts().find((x) => x.id === $('[data-k=product]', r).value);
+    return s + (p?.packs.find((x) => x.id === $('[data-k=pack]', r).value)?.price || 0);
+  }, 0);
+  const price = Number(pForm.price.value) || 0;
+  $('#pComboSay').textContent = !price ? `Bought one by one: ${rupees(was)}.`
+    : price < was ? `Bought one by one: ${rupees(was)}. Customers see “Save ${rupees(was - price)}”.`
+      : `Bought one by one: ${rupees(was)}. The combo price is not lower, so no saving is shown.`;
+}
+function showPhoto(src) {
+  $('#pImg').innerHTML = src ? `<img src="${esc(src)}" alt="">` : '<span>No photo</span>';
+  $('#pNoPhoto').hidden = !src;
+}
+
+function openEditor(p, kind = p?.kind || 'cut') {
+  prod.editing = p || null;
+  prod.photo = undefined; // undefined: unchanged · string: new photo · null: removed
+  pForm.reset();
+  $('#pErr').textContent = '';
+  $('#pTitle').textContent = p ? `Edit ${p.name}` : kind === 'combo' ? 'Add combo' : 'Add product';
+  pForm.dataset.kind = kind;
+  pForm.name.value = p?.name || '';
+  pForm.description.value = p?.description || '';
+  pForm.badge.value = p?.badge || '';
+  pForm.active.checked = p ? p.active : true;
+  pForm.sold_out.checked = Boolean(p?.sold_out);
+  $('#pPacks').hidden = kind === 'combo';
+  $('#pItems').hidden = kind !== 'combo';
+  $('#pPackRows').innerHTML = kind === 'combo' ? '' : (p?.packs || [{}]).map(packRow).join('');
+  $('#pItemRows').innerHTML = kind !== 'combo' ? '' : (p?.items || [{}, {}]).map(itemRow).join('');
+  pForm.price.value = kind === 'combo' && p ? p.packs[0].price : '';
+  if (kind === 'combo') comboSay();
+  showPhoto(p?.image || '');
+  $('#pDelete').hidden = !p;
+  $('#pDelete').textContent = 'Delete product';
+  delete $('#pDelete').dataset.armed;
+  pDialog.showModal();
+}
+$('#addCut').addEventListener('click', () => openEditor(null, 'cut'));
+$('#addCombo').addEventListener('click', () => {
+  if (cuts().length < 2) { say('Add at least two products first: a combo is made from them.'); return; }
+  openEditor(null, 'combo');
+});
+$$('[data-pclose]', pDialog).forEach((b) => b.addEventListener('click', () => pDialog.close()));
+
+$('#pAddPack').addEventListener('click', () => {
+  if ($$('#pPackRows .pform__row').length >= 6) { say('Up to 6 pack sizes.'); return; }
+  $('#pPackRows').insertAdjacentHTML('beforeend', packRow());
+  $('#pPackRows .pform__row:last-child input').focus();
+});
+$('#pAddItem').addEventListener('click', () => {
+  if ($$('#pItemRows .pform__row').length >= 6) { say('Up to 6 items in a combo.'); return; }
+  $('#pItemRows').insertAdjacentHTML('beforeend', itemRow());
+  comboSay();
+});
+pForm.addEventListener('click', (e) => {
+  const rm = e.target.closest('[data-rm]');
+  if (!rm) return;
+  const rows = rm.closest('.pform__rows');
+  if (rows.children.length <= (rows.id === 'pItemRows' ? 2 : 1)) { say(rows.id === 'pItemRows' ? 'A combo needs at least 2 items.' : 'Keep at least one pack size.'); return; }
+  rm.closest('.pform__row').remove();
+  comboSay();
+});
+pForm.addEventListener('change', (e) => {
+  if (e.target.matches('#pItemRows [data-k=product]')) {
+    const row = e.target.closest('.pform__row');
+    row.outerHTML = itemRow({ product: e.target.value });
+  }
+  if (e.target.closest('#pItems')) comboSay();
+});
+pForm.price.addEventListener('input', comboSay);
+
+// A phone photo can be 5 MB: shrink it to at most 1024 px before upload.
+async function shrink(file) {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Use a JPG, PNG or WebP photo.');
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale);
+  c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  let url = c.toDataURL('image/webp', 0.82);
+  if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.85); // older Safari can't write WebP
+  return url;
+}
+pForm.photo.addEventListener('change', async () => {
+  const file = pForm.photo.files[0];
+  if (!file) return;
+  try { prod.photo = await shrink(file); showPhoto(prod.photo); $('#pErr').textContent = ''; }
+  catch (err) { $('#pErr').textContent = err.message || 'That photo could not be read.'; pForm.photo.value = ''; }
+});
+$('#pNoPhoto').addEventListener('click', () => { prod.photo = null; pForm.photo.value = ''; showPhoto(''); });
+
+pForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const kind = pForm.dataset.kind;
+  const body = {
+    kind,
+    name: pForm.name.value.trim(),
+    description: pForm.description.value.trim(),
+    badge: pForm.badge.value.trim(),
+    active: pForm.active.checked,
+    sold_out: pForm.sold_out.checked,
+  };
+  if (kind === 'combo') {
+    body.items = $$('#pItemRows .pform__row').map((r) => ({ product: $('[data-k=product]', r).value, pack: $('[data-k=pack]', r).value }));
+    body.price = Number(pForm.price.value);
+  } else {
+    body.packs = $$('#pPackRows .pform__row').map((r) => ({ id: r.dataset.id || undefined, label: $('[data-k=label]', r).value.trim(), price: Number($('[data-k=price]', r).value) }));
+  }
+  // quick checks here, the server checks everything again
+  let err = '';
+  if (body.name.length < 2) err = 'Enter the product name.';
+  else if (kind === 'cut' && body.packs.some((p) => !p.label || !(p.price >= 1))) err = 'Every pack needs a size and a price.';
+  else if (kind === 'combo' && !(body.price >= 1)) err = 'Enter the combo price.';
+  $('#pErr').textContent = err;
+  if (err) return;
+  if (prod.photo !== undefined) body.image = prod.photo;
+  const btn = $('button[type=submit]', pForm);
+  btn.disabled = true;
+  try {
+    if (prod.editing) await api('/api/catalog', { method: 'PATCH', body: { id: prod.editing.id, ...body } });
+    else await api('/api/catalog', { method: 'POST', body });
+    pDialog.close();
+    say(prod.editing ? `${body.name} saved. The website shows it now.` : `${body.name} added to the website.`);
+    loadProducts();
+  } catch (e2) { $('#pErr').textContent = e2.message; }
+  finally { btn.disabled = false; }
+});
+
+// Delete asks twice: first tap arms it, second tap within 4 s deletes.
+$('#pDelete').addEventListener('click', async () => {
+  const b = $('#pDelete');
+  if (!b.dataset.armed) {
+    b.dataset.armed = '1';
+    b.textContent = 'Tap again to delete for good';
+    setTimeout(() => { delete b.dataset.armed; b.textContent = 'Delete product'; }, 4000);
+    return;
+  }
+  try {
+    await api(`/api/catalog?id=${encodeURIComponent(prod.editing.id)}`, { method: 'DELETE' });
+    pDialog.close();
+    say(`${prod.editing.name} deleted. Past orders keep it.`);
+    loadProducts();
+  } catch (err) { $('#pErr').textContent = err.message; delete b.dataset.armed; b.textContent = 'Delete product'; }
+});

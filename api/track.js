@@ -1,10 +1,20 @@
-// GET /api/track?t=<token> → the customer's own order status. The token is unguessable and only
+// GET  /api/track?t=<token> → the customer's own order status. The token is unguessable and only
 // given to the customer at checkout, so no login is needed.
-import { route, fail, send, query } from './_lib.js';
+// POST /api/track { order_id } → { paid, status }: back from a payment, ask Cashfree directly (the browser's word
+// that it paid is never trusted). /api/verify-payment is rewritten here in vercel.json for pages still cached.
+import { route, fail, send, query, readJson } from './_lib.js';
 import { db } from './_db.js';
 import { syncPayment } from './_orders.js';
 
 export default route({
+  async POST(req, res) {
+    const { order_id: id } = await readJson(req);
+    if (typeof id !== 'string' || !/^CG-[A-Z0-9]{4,12}$/.test(id)) throw fail(400, 'Missing order id.');
+    const status = await syncPayment(await db(), id);
+    if (!status) throw fail(404, 'Order not found.');
+    send(res, 200, { paid: status !== 'pending' && status !== 'cancelled', status });
+  },
+
   async GET(req, res) {
     const t = query(req).get('t') || '';
     if (!/^[A-Za-z0-9_-]{20,40}$/.test(t)) throw fail(404, 'Order not found.');

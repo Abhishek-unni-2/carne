@@ -595,3 +595,9 @@ html.menu-open .menu li:nth-child(4) a{transition-delay:.18s}html.menu-open .men
 }
 /* keep Leaflet’s own z-indexes (up to 1000) inside the map, under the sticky checkout header and footer */
 .buy__mapwrap{z-index:0;isolation:isolate}
+
+/* ───────── sold out (set in /admin → Products) ───────── */
+.tag--out{background:var(--ink);color:#fff}
+.product.is-soldout .product__img img,.combo.is-soldout .combo__img img{filter:grayscale(.85);opacity:.7}
+.product [data-buy]:disabled,.combo [data-buy]:disabled{background:var(--line);border-color:var(--line);color:var(--muted);cursor:not-allowed}
+#combos.is-empty{display:none}

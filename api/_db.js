@@ -1,6 +1,7 @@
 // Neon Postgres over HTTP: no connection pool to manage in serverless functions.
 import { neon } from '@neondatabase/serverless';
 import { fail } from './_lib.js';
+import { seedStatements } from './_catalog.js';
 
 let sql;
 let ready;
@@ -105,5 +106,32 @@ async function migrate(sql) {
       fails     integer not null default 0,
       first_at  timestamptz not null default now()
     )`,
+    // Catalogue, edited in /admin → Products. packs: [{ id, label, price }] (a combo has one, id 'combo');
+    // items (combos only): [{ product, pack }]. Deleting only sets `deleted`, so old orders still make sense.
+    sql`create table if not exists products (
+      id          text primary key,
+      kind        text not null default 'cut',
+      name        text not null,
+      description text not null default '',
+      badge       text not null default '',
+      packs       jsonb not null,
+      items       jsonb not null default '[]',
+      image       text not null default '',
+      image_alt   text not null default '',
+      sort        integer not null default 0,
+      active      boolean not null default true,
+      sold_out    boolean not null default false,
+      deleted     boolean not null default false,
+      created_at  timestamptz not null default now(),
+      updated_at  timestamptz not null default now()
+    )`,
+    // Photos uploaded in the admin (base64, already resized in the browser), served by /api/catalog?img=<id>
+    sql`create table if not exists product_images (
+      id          serial primary key,
+      mime        text not null,
+      data        text not null,
+      created_at  timestamptz not null default now()
+    )`,
+    ...seedStatements(sql),
   ]);
 }

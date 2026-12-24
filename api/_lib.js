@@ -2,23 +2,9 @@
 
 // Prices live on the server so the browser can't change what gets charged.
 // Keep in sync with the prices shown in index.html (#range, the data-packs on each Buy button).
-export const PRODUCTS = {
-  'curry-cut':       { name: 'Curry Cut',       packs: { '450g': { label: '450 g', price: 199 }, '1kg': { label: '1 kg', price: 399 } } },
-  'breast-boneless': { name: 'Breast Boneless', packs: { '400g': { label: '400 g', price: 299 } } },   // 1 kg returns once its boxes are printed
-  'boneless-thighs': { name: 'Boneless Thighs', packs: { '300g': { label: '300 g', price: 229 } } },   // 300 g until the printed boxes run out, then 450 g
-  'wings':           { name: 'Wings with Skin', packs: { '250g': { label: '250 g', price: 149 } } },
-  // Combos: one fixed bundle at one price
-  'family-weekend-combo': { name: 'Family Weekend Combo', packs: { combo: { label: 'Curry Cut 1 kg + Wings 250 g', price: 499 } } },
-  'protein-lover-combo':  { name: 'Protein Lover Combo',  packs: { combo: { label: 'Breast Boneless 400 g + Boneless Thighs 300 g', price: 479 } } },
-  'weekend-feast-combo':  { name: 'Weekend Feast Combo',  packs: { combo: { label: 'Curry Cut 1 kg + Breast Boneless 400 g + Wings 250 g', price: 699 } } },
-}; // prices in rupees
-
-// Offers. The server applies them; the browser only displays what the server quotes.
+// Products and the first-order offers are edited in /admin → Products (see _catalog.js).
+// Delivery charge, not editable yet:
 export const OFFERS = {
-  firstOrders: { count: 5, discount: 30, minSubtotal: 299 }, // ₹30 off a customer's first 5 paid orders (by mobile), items ≥ ₹299
-  // A free pack with a customer's very first paid order (by mobile), items ≥ ₹299. On top of the ₹30 off.
-  // Short-term: the owner switches it on/off in /admin → Dispatch → Offers (settings key 'first_order_gift').
-  firstOrderGift: { minSubtotal: 299, product: 'curry-cut', pack: '450g', name: 'Curry Cut', label: '450 g' },
   freeDeliveryFrom: 399,                                      // items total at or above this: free delivery
   deliveryFee: 0,                                             // below it (0 = delivery always free)
 };
